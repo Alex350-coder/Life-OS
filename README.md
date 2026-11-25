@@ -1,5 +1,11 @@
 # Life OS — aplicación (V2)
 
+Sistema personal de planificación que funciona en local sobre una bóveda de notas en Markdown: un Jefe propone la semana, un Coach acompaña el día y unos especialistas proponen tareas. Nada se aplica sin la aprobación del propietario.
+
+> **Proyecto personal.** Life OS es un proyecto personal, hecho para uso propio y para aprender. No es un producto ni un servicio.
+>
+> **Interfaz basada en [Habblaud](https://github.com/marmottajr/habblaud).** El mundo en pixel art, la simulación y los paneles son de Habblaud, de Márcio Junior, con licencia MIT. Life OS los adapta a su propio funcionamiento. Los assets visuales de Habblaud son provisionales aquí y se cambiarán por unos propios en cuanto sea posible. Ver [Créditos](#créditos).
+
 V2: la interfaz web es el edificio de Habblaud adaptado a LifeOS (ADR-0022, ADR-0023). La V1 con la vista clásica en React queda en la etiqueta `v1-clasica`.
 
 Repositorio de código de Life OS. La documentación de planificación (plan, reglas, ADR, specs, fases) vive en la carpeta padre `../` y no se copia aquí (ADR-0005).
@@ -91,9 +97,9 @@ uv run lifeos-web                            # escucha solo en 127.0.0.1:8765 (L
   - Reiniciar el servidor cierra todas las sesiones; para volver a entrar, usa la URL nueva.
   - Si la sesión sigue viva, abrir otra vez el enlace lleva a la app. La precarga del navegador no gasta el token.
   - El puerto se abre en exclusiva. Si ya hay un `lifeos-web` en marcha, el segundo no arranca (`no se pudo abrir 127.0.0.1:8765`).
-- **Interfaz: el edificio** (interfaz de [Habblaud](https://github.com/marmottajr/habblaud), MIT, adaptada; ver `web/src/habblaud/ORIGEN.md`):
+- **Interfaz: el edificio** (adaptada de [Habblaud](https://github.com/marmottajr/habblaud); ver [Créditos](#créditos)):
   - Un mundo pixel art con una sala por agente: *Tu espacio*, *Oficina del Jefe*, *Oficina del Coach* y una por especialista. Cada estado sale de datos reales de tu bóveda.
-  - Un clic en un agente o en su sala abre su oficina. La barra superior abre las mismas ventanas: Tareas, Semana, Hoy, Agentes, Propuestas, Historial, Indicadores y Calendario (solo lectura).
+  - Un clic en un agente o en su sala abre su oficina; en un especialista, solo su ficha. Las ventanas son compactas: pestañas, listas paginadas y detalles plegados. La barra superior abre las mismas ventanas: Tareas, Semana, Hoy, Agentes, Propuestas, Historial, Indicadores y Calendario (solo lectura).
   - *Semana (Jefe):* proponer, aprobar y replanificar, con los conflictos del validador a la vista.
   - *Hoy (Coach):* el día, el check-in y el cierre; «Confirmar» solo se habilita tras la vista previa.
   - *Tareas:* captura rápida, búsqueda por área, estado y texto, y próximos vencimientos.
@@ -231,9 +237,27 @@ Envía un texto fijo sin datos personales y deja un registro en `logs/usage-AAAA
 - `src/lifeos/cli/`: CLI `lifeos` (presentación, sin reglas de negocio).
 - `src/lifeos/web/`: API local FastAPI y guardia de acceso (presentación, sin reglas de negocio; Fase 5). Lecturas nuevas en `application/history.py`, `agents_overview.py`, `tasks.upcoming_tasks`, `JefePlanner.semana` y `domain/load.py`.
 - `src/lifeos/service/`: servicio `lifeos-servicio` (bucle, bot de Telegram; presentación, Fase 6). Rituales en `application/rituals.py`, `domain/rituals.py` y `domain/quiet.py`; adaptadores `telegram.py`, `whisper.py`, `json_state.py` y `process_lock.py`.
-- Fase 8: `domain/agent_lifecycle.py`, `areas.py`, `goals.py`, `area_proposals.py` y `specialist_heuristic.py`; `application/agent_registry.py`, `specialists.py` y `proposal_review.py`; `adapters/agent_store.py`; `cli/agents.py` (`lifeos-agentes`); `web/agents_routes.py` y `web/src/views/agents/`.
-- Fase 9: `application/indicators.py` e `indicator_report.py`; `cli/indicators.py` (`lifeos-indicadores`); `web/indicators_routes.py`; `web/src/views/IndicatorsView.tsx`, `MyDayPanel.tsx` y `web/src/office/`.
-- `web/`: frontend React + TypeScript (Vite); `web/dist/` lo sirve el backend y no se versiona.
+- Fase 8: `domain/agent_lifecycle.py`, `areas.py`, `goals.py`, `area_proposals.py` y `specialist_heuristic.py`; `application/agent_registry.py`, `specialists.py` y `proposal_review.py`; `adapters/agent_store.py`; `cli/agents.py` (`lifeos-agentes`); `web/agents_routes.py` y `web/src/lifeos-edificio/ventanas/agentes.ts`.
+- Fase 9: `application/indicators.py` e `indicator_report.py`; `cli/indicators.py` (`lifeos-indicadores`); `web/indicators_routes.py` y `web/src/lifeos-edificio/ventanas/consultas.ts`.
+- `web/`: frontend en TypeScript sin framework (Vite); `web/dist/` lo sirve el backend y no se versiona.
+  - `web/src/habblaud/`: código portado de Habblaud (MIT). No conoce la API de LifeOS.
+  - `web/src/lifeos-edificio/`: lo propio de LifeOS: adaptador de datos, store, acciones, barra, ventanas y estilos.
+  - `web/src/api/`: cliente y tipos de la API local.
 - `src/lifeos/bootstrap.py`: raíz de composición; único módulo que conecta adaptadores con casos de uso.
 - `scripts/`: utilidades manuales (verificación real del proveedor) y el servidor de pruebas E2E.
 - `tests/`: pruebas unitarias, de integración y de seguridad (marcadores `unit`, `integration`, `security`); `tests/web/` prueba la API real con `TestClient`.
+
+## Créditos
+### Habblaud
+La interfaz gráfica de Life OS existe gracias a **[Habblaud](https://github.com/marmottajr/habblaud)**, de **Márcio Junior**: una oficina virtual en pixel art que muestra lo que hacen los agentes de Claude Code.
+
+- **Licencia:** MIT, copyright (c) 2026 Márcio Junior. Copia literal en [`web/src/habblaud/LICENSE-habblaud.txt`](web/src/habblaud/LICENSE-habblaud.txt).
+- **Qué es suyo:** todo lo que hay en `web/src/habblaud/` salvo los pocos archivos marcados como nuevos: el arte procedural, el mundo, la simulación, el dibujo, los paneles base y sus estilos. Parte del commit `faa1a`; cada archivo lleva su cabecera de origen.
+- **Qué cambia Life OS:** quita la conexión con su servidor y lo propio de Claude Code (terminal, permisos, cuentas) y alimenta el mundo con los datos de la bóveda. El detalle por archivo (copiado, modificado o nuevo) está en [`web/src/habblaud/ORIGEN.md`](web/src/habblaud/ORIGEN.md).
+- **Sin afiliación:** Life OS es independiente; no está afiliado a Habblaud ni a su autor, ni cuenta con su respaldo. Los fallos de esta adaptación son de Life OS.
+
+### Assets visuales: provisionales
+El aspecto actual (personajes, mobiliario, edificio, iconos, el icono de la barra y el cartel de la entrada) es el de Habblaud. El arte se dibuja por código: no se copió ninguna imagen de su repositorio. Se usa conforme a su licencia MIT y **se sustituirá por arte propio de Life OS en cuanto sea posible**. Mientras el código de Habblaud siga en el proyecto, se conservarán su licencia y estos créditos.
+
+### Tipografía
+[Pixelify Sans](https://github.com/eifetx/Pixelify-Sans), de The Pixelify Sans Project Authors, con licencia SIL Open Font License 1.1 (paquete `@fontsource/pixelify-sans`).
