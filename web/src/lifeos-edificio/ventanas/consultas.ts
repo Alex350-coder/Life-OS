@@ -1,10 +1,10 @@
 // Ventanas de consulta y revisión (F11-T09 y F11-T10): Propuestas (aceptar o rechazar), Historial,
-// Indicadores, Calendario (solo lectura) y Ayuda. Los datos vienen de las rutas existentes, tal cual.
+// Indicadores y Ayuda. El Calendario vive en calendario.ts. Los datos vienen de las rutas existentes, tal cual.
 import type { Indicators, ReviewItem } from "../../api/types";
 import { h } from "../../habblaud/ui/dom";
 import { acciones } from "../acciones";
 import { cifra, datos, desplegable, etiqueta, fila, lineas, paginar, pestanas, type EstadoPagina, type Etiqueta } from "../componentes";
-import { campo, entrada, pintar, selector, Ventana } from "../ventana";
+import { campo, pintar, selector, Ventana } from "../ventana";
 import { dia, momento, tonoEstado } from "./formato";
 
 const PERIODOS = [
@@ -132,43 +132,6 @@ export function crearIndicadores(): Ventana {
   return win;
 }
 
-export function crearCalendario(): Ventana {
-  const estado = h("div", { class: "lo-result" });
-  const semana = entrada("AAAA-Wnn (vacío = la actual)");
-  const ocupado = h("div", { class: "lo-result" });
-  const win: Ventana = new Ventana("calendario", "Calendario (solo lectura)", { rutas: ["calendario"], onOpen: () => void cargar() });
-
-  async function cargar(): Promise<void> {
-    await win.ejecutar(null, async () => {
-      const c = await acciones.calendario();
-      pintar(
-        estado,
-        h("p", { class: "lo-lead", text: c.configured ? (c.can_read ? "Google Calendar conectado para lectura." : "Configurado, pero sin permiso de lectura.") : "Google Calendar no está configurado." }),
-        paginar(c.grants, (g) => fila({ titulo: g.grant, etiquetas: [{ texto: g.connected ? "conectado" : "no conectado", tono: g.connected ? "ok" : "neutro" }], ...(g.problem === null ? {} : { detalle: g.problem }) })),
-        c.problem === null ? null : h("p", { class: "lo-muted", text: c.problem }),
-        h("p", { class: "lo-muted", text: "Conectar, publicar y revocar se hacen en la CLI (lifeos calendario), por seguridad." }),
-      );
-    });
-  }
-
-  const consultar = win.boton("Consultar", "disponibilidad", async () => {
-    const d = await acciones.disponibilidad(semana.value);
-    pintar(
-      ocupado,
-      h("div", { class: "lo-lead" }, h("span", { class: "lo-lead__text", text: `Semana ${d.week}` }), etiqueta({ texto: d.plan_status ?? "sin plan" })),
-      paginar(d.clashes, (c) => fila({ titulo: c.block.title, detalle: `${dia(c.block.day)} ${c.block.span} choca con ${c.busy.span}`, etiquetas: [{ texto: "choque", tono: "error" }] }), { porPagina: 2, vacio: "Sin choques." }),
-      paginar(d.busy, (b) => fila({ titulo: `${dia(b.day)} · ${b.span}`, detalle: b.source, etiquetas: [{ texto: `confianza ${b.confidence}` }] }), { porPagina: 4, vacio: "Nada ocupado." }),
-    );
-  });
-
-  const tabs = pestanas("calendario", [
-    { id: "estado", label: "Estado", panel: [estado] },
-    { id: "disponibilidad", label: "Disponibilidad", panel: [h("div", { class: "lo-row" }, campo("Semana", semana), consultar), ocupado] },
-  ]);
-  win.body.append(tabs.el);
-  return win;
-}
-
 export function crearAyuda(): Ventana {
   const win = new Ventana("ayuda", "Ayuda");
   const tabs = pestanas("ayuda", [
@@ -194,6 +157,16 @@ export function crearAyuda(): Ventana {
           ["Esc", "Cerrar la ventana"],
           ["Clic", "En un agente o sala: abre su oficina"],
           ["← y →", "Cambiar de pestaña"],
+        ]),
+      ],
+    },
+    {
+      id: "calendario",
+      label: "Calendario",
+      panel: [
+        datos([
+          ["Mes", "Los bloques del plan y lo que vence, día a día. Clic en un día para ver su detalle."],
+          ["Limpiar semana", "En Disponibilidad: primero «Ver qué se borraría» y después «Borrar de Google». Solo toca el calendario «Life OS»."],
         ]),
       ],
     },

@@ -198,3 +198,29 @@ def test_missing_client_id_is_a_configuration_error(cal: Calendar) -> None:
 def test_invalid_week_is_a_usage_error(cal: Calendar) -> None:
     code, _, err = cal.run("publicar", "--semana", "2026-45")
     assert code == 2 and "AAAA-Wnn" in err
+
+
+def test_clear_week_previews_then_deletes(cal: Calendar) -> None:
+    cal.run("conectar", "--escritura")
+    cal.lifeos("semana", "--semana", WEEK)
+    cal.lifeos("aprobar", "--semana", WEEK)
+    cal.run("publicar", "--semana", WEEK, "--confirmar")
+    created = len(cal.google.events())
+    assert created > 0
+
+    code, out, _ = cal.run("limpiar", "--semana", WEEK)
+    assert code == 0 and out.count("- borrar") == created and "Nada se borró" in out
+    assert len(cal.google.events()) == created  # la vista previa no escribe
+
+    code, out, _ = cal.run("limpiar", "--semana", WEEK, "--confirmar")
+    assert code == 0 and f"Borrado(s): {created} evento(s)" in out
+    assert cal.google.events() == []
+
+    code, out, _ = cal.run("limpiar", "--semana", WEEK, "--confirmar")
+    assert code == 0 and "No hay eventos de Life OS" in out
+
+
+def test_clear_needs_the_write_permission(cal: Calendar) -> None:
+    cal.run("conectar", "--lectura")
+    code, _, err = cal.run("limpiar", "--semana", WEEK)
+    assert code == 1 and "conectar --escritura" in err

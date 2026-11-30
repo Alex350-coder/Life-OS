@@ -6,6 +6,10 @@
 3. `preview` solo muestra ese cambio; `publish` lo aplica como el Jefe, con la herramienta
    `publicar_calendario` y auditoría por operación. La presentación pide la confirmación
    explícita del propietario antes de llamar a `publish`.
+
+Limpiar una semana (ADR-0024) es lo contrario: borra todos los eventos que Life OS publicó para
+esa semana en su propio calendario, también los pasados, con la misma herramienta y la misma
+auditoría por evento. No exige un plan aprobado. `clear_preview` no escribe nada.
 """
 
 from dataclasses import dataclass
@@ -16,7 +20,7 @@ from lifeos.application.calendar_tools import AppliedSync, CalendarTools
 from lifeos.application.jefe import JefePlanner
 from lifeos.application.tasks import ApplicationError
 from lifeos.application.tools import ActorContext
-from lifeos.domain.calendar_sync import SyncPlan, desired_entries, plan_sync
+from lifeos.domain.calendar_sync import PublishedEntry, SyncPlan, desired_entries, plan_sync
 from lifeos.domain.capacity import local_datetime
 from lifeos.domain.plan import PlanStatus
 from lifeos.domain.schedule import MINUTES_PER_DAY
@@ -43,6 +47,19 @@ class CalendarPreview:
 class CalendarResult:
     preview: CalendarPreview
     applied: AppliedSync
+
+
+@dataclass(frozen=True, slots=True)
+class ClearPreview:
+    week: IsoWeek
+    zone: ZoneInfo
+    events: tuple[PublishedEntry, ...]  # eventos de Life OS que se borrarían, en orden
+
+
+@dataclass(frozen=True, slots=True)
+class ClearResult:
+    preview: ClearPreview
+    deleted: int
 
 
 class CalendarPublisher:
@@ -94,6 +111,27 @@ class CalendarPublisher:
             return CalendarResult(preview, AppliedSync(0, 0, 0))
         applied = self._calendar.apply(actor, preview.week.render(), preview.sync)
         return CalendarResult(preview, applied)
+
+    def _prepare_clear(self, week: IsoWeek | None) -> tuple[ActorContext, ClearPreview]:
+        view = self._jefe.semana(week)
+        actor = self._jefe.new_actor()
+        start, end = _week_range(view.week, view.zone)
+        published = self._calendar.published(actor, view.week.render(), start, end)
+        ordered = tuple(sorted(published, key=lambda e: e.interval.start.timestamp()))
+        return actor, ClearPreview(view.week, view.zone, ordered)
+
+    def clear_preview(self, week: IsoWeek | None = None) -> ClearPreview:
+        """Lo que borraría `clear`, sin escribir nada."""
+        return self._prepare_clear(week)[1]
+
+    def clear(self, week: IsoWeek | None = None) -> ClearResult:
+        """Borra lo publicado en este momento (puede diferir de la vista previa)."""
+        actor, preview = self._prepare_clear(week)
+        if not preview.events:
+            return ClearResult(preview, 0)
+        sync = SyncPlan(create=(), update=(), delete=preview.events, unchanged=0)
+        applied = self._calendar.apply(actor, preview.week.render(), sync)
+        return ClearResult(preview, applied.deleted)
 
 
 def _week_range(week: IsoWeek, zone: ZoneInfo) -> tuple[datetime, datetime]:

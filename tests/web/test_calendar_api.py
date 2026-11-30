@@ -2,7 +2,8 @@
 
 `GET /api/calendario` dice qué permisos están conectados sin llamar a Google.
 `GET /api/calendario/disponibilidad` lee los intervalos ocupados y los choques con el plan,
-contra un Google falso local. La web no tiene ninguna ruta que escriba en Google.
+contra un Google falso local. La única escritura en Google desde la web es limpiar una semana
+(ADR-0024): primero la vista previa y después el borrado, solo en el calendario propio.
 """
 
 from datetime import UTC, datetime
@@ -12,8 +13,9 @@ import pytest
 
 from lifeos.adapters.google_tokens import Grant, StoredToken, TokenStore
 from lifeos.adapters.secrets import Secret
+from lifeos.domain.weeks import IsoWeek
 from lifeos.web.calendar_routes import CACHE_TTL_S, MAX_CACHED_WEEKS, AvailabilityCache
-from tests.fake_google import READ, FakeGoogle, fake_google  # noqa: F401 - fixture
+from tests.fake_google import READ, WRITE, FakeGoogle, fake_google  # noqa: F401 - fixture
 from tests.web.conftest import ORIGIN, Web, build_web
 
 pytestmark = [pytest.mark.integration, pytest.mark.security]
@@ -23,8 +25,17 @@ WEEK = "2026-W45"
 MORNING = {"start": "2026-11-02T13:00:00Z", "end": "2026-11-02T15:00:00Z"}
 
 
-def _calendar_web(tmp_path: Path, google: FakeGoogle, *, read_token: bool) -> Web:
+def _calendar_web(
+    tmp_path: Path, google: FakeGoogle, *, read_token: bool, write_token: bool = False
+) -> Web:
     state = tmp_path / "state"
+    if write_token:
+        google.refresh["1//r-escritura"] = WRITE
+        TokenStore(state).save(
+            StoredToken(
+                Grant.ESCRITURA, Secret("1//r-escritura"), WRITE, datetime(2026, 10, 30, tzinfo=UTC)
+            )
+        )
     if read_token:
         google.refresh["1//r-lectura"] = READ
         TokenStore(state).save(
@@ -170,3 +181,82 @@ def test_cache_expires_and_keeps_at_most_a_few_weeks() -> None:
     assert cache.get(f"2026-W{MAX_CACHED_WEEKS + 4:02d}") is None
     cache.put("2026-W50", {})
     assert list(cache.entries) == ["2026-W50"]  # las caducadas se limpian
+
+
+# --- Limpiar una semana (ADR-0024) ---------------------------------------------------------------
+
+
+def _published_web(tmp_path: Path, google: FakeGoogle) -> tuple[Web, str]:
+    harness = _calendar_web(tmp_path, google, read_token=False, write_token=True)
+    harness.client.__enter__()
+    csrf = harness.login()
+    assert harness.post("/api/plan/propuesta", {"semana": WEEK}, csrf).status_code == 200  # type: ignore[attr-defined]
+    assert harness.post("/api/plan/aprobacion", {"semana": WEEK}, csrf).status_code == 200  # type: ignore[attr-defined]
+    publisher = harness.client.app.state.web.base.calendar_publisher  # type: ignore[attr-defined]
+    assert publisher.publish(IsoWeek.parse(WEEK)).applied.created > 0
+    return harness, csrf
+
+
+def test_clear_preview_lists_events_without_deleting(
+    tmp_path: Path,
+    fake_google: FakeGoogle,  # noqa: F811
+) -> None:
+    harness, csrf = _published_web(tmp_path, fake_google)
+    try:
+        created = len(fake_google.events())
+        response = harness.post("/api/calendario/limpieza/vista-previa", {"semana": WEEK}, csrf)
+    finally:
+        harness.client.__exit__(None, None, None)
+
+    assert response.status_code == 200, response.text  # type: ignore[attr-defined]
+    data = response.json()["data"]  # type: ignore[attr-defined]
+    assert data["week"] == WEEK and len(data["events"]) == created
+    assert {"day", "span", "title", "start", "end"} <= set(data["events"][0])
+    assert "id" not in data["events"][0] and "key" not in data["events"][0]
+    assert len(fake_google.events()) == created
+
+
+def test_clear_deletes_the_week_once(
+    tmp_path: Path,
+    fake_google: FakeGoogle,  # noqa: F811
+) -> None:
+    harness, csrf = _published_web(tmp_path, fake_google)
+    try:
+        created = len(fake_google.events())
+        response = harness.post("/api/calendario/limpieza", {"semana": WEEK}, csrf)
+        again = harness.post("/api/calendario/limpieza", {"semana": WEEK}, csrf)
+    finally:
+        harness.client.__exit__(None, None, None)
+
+    assert response.status_code == 200, response.text  # type: ignore[attr-defined]
+    assert response.json()["data"]["deleted"] == created  # type: ignore[attr-defined]
+    assert again.json()["data"]["deleted"] == 0  # type: ignore[attr-defined]
+    assert fake_google.events() == []
+
+
+def test_clear_without_write_grant_is_a_clear_error(
+    tmp_path: Path,
+    fake_google: FakeGoogle,  # noqa: F811
+) -> None:
+    harness = _calendar_web(tmp_path, fake_google, read_token=True)
+    with harness.client:
+        csrf = harness.login()
+        response = harness.post("/api/calendario/limpieza/vista-previa", {"semana": WEEK}, csrf)
+
+    assert response.status_code == 409  # type: ignore[attr-defined]
+    assert "conectar --escritura" in response.json()["error"]["message"]  # type: ignore[attr-defined]
+
+
+@pytest.mark.parametrize(
+    "path", ["/api/calendario/limpieza", "/api/calendario/limpieza/vista-previa"]
+)
+def test_clear_requires_session_and_csrf(web: Web, path: str) -> None:
+    assert web.client.post(path, json={}, headers={"Origin": ORIGIN}).status_code in (401, 403)
+    web.login()
+    assert web.client.post(path, json={}, headers={"Origin": ORIGIN}).status_code == 403
+
+
+def test_clear_rejects_unknown_fields(web: Web) -> None:
+    csrf = web.login()
+    response = web.post("/api/calendario/limpieza", {"semana": WEEK, "todo": True}, csrf)
+    assert response.status_code == 422  # type: ignore[attr-defined]

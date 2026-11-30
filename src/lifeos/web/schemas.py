@@ -38,6 +38,10 @@ class ApprovalIn(_Strict):
     semana: str | None = Field(default=None, max_length=MAX_SHORT)
 
 
+class CalendarClearIn(_Strict):
+    semana: str | None = Field(default=None, max_length=MAX_SHORT)
+
+
 class AnswerIn(_Strict):
     tarea: str = Field(max_length=MAX_SHORT)
     tipo: Literal["hecha", "parcial", "no"]

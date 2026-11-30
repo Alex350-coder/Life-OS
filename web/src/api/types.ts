@@ -348,3 +348,20 @@ export interface CalendarAvailability {
   busy: BusyInterval[];
   clashes: { block: PlanBlock; busy: BusyInterval }[];
 }
+
+/** Un evento que Life OS publicó en su calendario propio (sin id ni clave). */
+export interface CalendarEvent {
+  day: string;
+  span: string;
+  title: string;
+  start: string;
+  end: string;
+}
+
+/** Vista previa o resultado de limpiar una semana (ADR-0024); `deleted` solo tras borrar. */
+export interface CalendarClear {
+  week: string;
+  zone: string;
+  events: CalendarEvent[];
+  deleted?: number;
+}

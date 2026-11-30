@@ -6,7 +6,7 @@ import { fail, installFakeApi, ok } from "../test/fakeApi";
 import { Barra } from "./barra";
 import type { LifeosStore } from "./store";
 import { crearAgentes } from "./ventanas/agentes";
-import { crearAyuda, crearCalendario, crearHistorial, crearIndicadores, crearPropuestas } from "./ventanas/consultas";
+import { crearAyuda, crearHistorial, crearIndicadores, crearPropuestas } from "./ventanas/consultas";
 import { horas, momento } from "./ventanas/formato";
 import { crearJefe } from "./ventanas/jefe";
 import type { Ventana } from "./ventana";
@@ -152,19 +152,6 @@ describe("historial, indicadores y calendario", () => {
     await vi.waitFor(() => expect(w.el.textContent).toContain("Entregassin datos0 de 0"));
     expect(w.el.textContent).toContain("Aceptación de planes100 %");
     expect(w.el.textContent).toContain("Focofalta el registro");
-  });
-
-  it("el calendario es de solo lectura y consulta la disponibilidad", async () => {
-    installFakeApi({
-      "GET /api/calendario": ok({ configured: false, grants: [{ grant: "lectura", scope: "x", connected: false, obtained: null, problem: null }], can_read: false, problem: "falta client_secret" }),
-      "GET /api/calendario/disponibilidad": ok({ week: "2026-W45", zone: "America/Lima", plan_path: null, plan_status: null, busy: [], clashes: [] }),
-    });
-    const w = crearCalendario();
-    w.open();
-    await vi.waitFor(() => expect(w.el.textContent).toContain("Google Calendar no está configurado."));
-    boton(w, "Consultar").click();
-    await vi.waitFor(() => expect(w.el.textContent).toContain("Sin choques."));
-    expect(w.el.textContent).toContain("se hacen en la CLI");
   });
 
   it("la ayuda no llama a la API", () => {

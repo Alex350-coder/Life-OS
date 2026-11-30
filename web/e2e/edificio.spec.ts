@@ -152,6 +152,44 @@ test("un especialista se importa, se prueba y se ejecuta desde el edificio, y su
   expect(problems).toEqual([]);
 });
 
+test("el calendario muestra el mes con el plan aprobado y el detalle del día al hacer clic", async ({ page }) => {
+  const problems = vigilar(page);
+  await page.clock.setFixedTime(new Date("2026-11-02T07:30:00-05:00")); // el mismo «hoy» que el servidor
+  await page.goto("/");
+  const cal = await abrir(page, "calendario", "calendario");
+  await expect(cal.locator(".lo-mes__titulo")).toHaveText("Noviembre de 2026");
+  await expect(cal.locator(".lo-mes__detalle")).toContainText("lunes 2 de noviembre de 2026");
+  await expect(cal.locator('[data-fecha="2026-11-02"]')).toHaveAttribute("aria-label", /bloque\(s\)/);
+  // «Informe de redes» vence el 4 pero el cierre de una prueba anterior la marcó hecha: no se ve por defecto.
+  const dia4 = cal.locator('[data-fecha="2026-11-04"]');
+  await expect(dia4).not.toContainText("Informe de redes");
+  await cal.getByText("Mostrar hechas y canceladas").click();
+  await expect(dia4).toContainText("Informe de redes");
+
+  await dia4.click();
+  const detalle = cal.locator(".lo-mes__detalle");
+  await expect(detalle).toContainText("miércoles 4 de noviembre de 2026");
+  await expect(detalle).toContainText("plan aprobado");
+  await expect(detalle).toContainText("Vencen este día (1)");
+  await expect(detalle).toContainText("completada");
+
+  await dia4.press("ArrowRight"); // el 5 vence la tarea con título malicioso: se ve como texto
+  await expect(detalle).toContainText("jueves 5 de noviembre de 2026");
+  await expect(detalle).toContainText("<img src=x onerror=alert(1)>");
+  expect(await cal.locator(".lo-mes__detalle img").count()).toBe(0);
+
+  // Sin permiso de escritura en Google, limpiar explica cómo conectarlo y no habilita el borrado.
+  await cal.getByRole("tab", { name: "Disponibilidad" }).click();
+  await cal.getByRole("button", { name: "Ver qué se borraría" }).click();
+  await expect(cal.locator(".lo-status")).toContainText("conectar --escritura");
+  await expect(cal.getByRole("button", { name: "Borrar de Google" })).toBeDisabled();
+
+  const results = await new AxeBuilder({ page }).include('dialog[data-ventana="calendario"]').analyze();
+  const serious = results.violations.filter((v) => v.impact === "serious" || v.impact === "critical");
+  expect(serious.map((v) => v.id)).toEqual([]);
+  expect(problems.filter((p) => !/status of (409|503)/.test(p))).toEqual([]);
+});
+
 test("ninguna ventana ocupa demasiado: compacta y paginada", async ({ page }) => {
   await page.goto("/");
   for (const id of VENTANAS) {
