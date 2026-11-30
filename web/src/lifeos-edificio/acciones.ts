@@ -7,6 +7,7 @@ import type {
   Agents,
   Briefing,
   CalendarAvailability,
+  CalendarClear,
   CalendarStatus,
   CheckInResult,
   ClosingAnswer,
@@ -78,6 +79,8 @@ export const RUTA = {
   indicadores: "GET /api/indicadores",
   calendario: "GET /api/calendario",
   disponibilidad: "GET /api/calendario/disponibilidad",
+  limpiezaPrevia: "POST /api/calendario/limpieza/vista-previa",
+  limpiar: "POST /api/calendario/limpieza",
 } as const;
 
 export type RutaId = keyof typeof RUTA;
@@ -110,4 +113,6 @@ export const acciones = {
   indicadores: (dias: number): Promise<Indicators> => get<Indicators>("/api/indicadores", { dias }),
   calendario: (): Promise<CalendarStatus> => get<CalendarStatus>("/api/calendario"),
   disponibilidad: (semana: string): Promise<CalendarAvailability> => get<CalendarAvailability>("/api/calendario/disponibilidad", { semana: semana.trim() }),
+  limpiezaPrevia: (semana: string): Promise<CalendarClear> => post<CalendarClear>("/api/calendario/limpieza/vista-previa", { semana: week(semana) }),
+  limpiar: (semana: string): Promise<CalendarClear> => post<CalendarClear>("/api/calendario/limpieza", { semana: week(semana) }),
 } as const;

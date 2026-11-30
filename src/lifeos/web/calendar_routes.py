@@ -5,9 +5,13 @@
 - `GET /api/calendario/disponibilidad`: lo mismo que `lifeos-calendario disponibilidad`, es
   decir, los intervalos ocupados de la semana y los bloques del plan que chocan con ellos.
 
+- `POST /api/calendario/limpieza/vista-previa` y `POST /api/calendario/limpieza` (ADR-0024):
+  qué eventos de Life OS de una semana se borrarían y el borrado. Es la única escritura en
+  Google desde la web: solo borra en el calendario propio, con la herramienta
+  `publicar_calendario` y auditoría por evento. La interfaz exige ver la vista previa antes.
+
 Conectar, publicar y revocar siguen solo en la CLI: necesitan el navegador, una vista previa y
-`--confirmar` (RULES G.4 y G.5). Esta web no tiene ninguna ruta que escriba en Google. Sesión,
-Host y Origin los aplica el middleware (SEC-11).
+`--confirmar` (RULES G.4 y G.5). Sesión, CSRF, Host y Origin los aplica el middleware (SEC-11).
 """
 
 import time
@@ -20,8 +24,10 @@ from zoneinfo import ZoneInfo
 from fastapi import APIRouter, Query, Request
 from fastapi.responses import JSONResponse
 
+from lifeos.application.calendar_publication import CalendarPublisher, ClearPreview
 from lifeos.application.jefe import ExternalView
 from lifeos.bootstrap import GOOGLE_CLIENT_ID_ENV, calendar_access
+from lifeos.domain.calendar_sync import PublishedEntry
 from lifeos.domain.external import ExternalBusy
 from lifeos.domain.text import printable
 from lifeos.domain.weeks import IsoWeek
@@ -29,7 +35,8 @@ from lifeos.ports.calendar import GrantStatus
 from lifeos.ports.config import ConfigRejectedError
 from lifeos.web import serialize
 from lifeos.web.errors import ok
-from lifeos.web.runtime import WebRuntime, jefe
+from lifeos.web.runtime import SetupError, WebRuntime, jefe
+from lifeos.web.schemas import CalendarClearIn
 
 router = APIRouter(prefix="/api/calendario")
 type Json = dict[str, object]
@@ -142,3 +149,50 @@ def disponibilidad(
     data = serialize_availability(jefe(web.base).eventos_externos(week))
     cache.put(key, data)
     return ok(data)
+
+
+# --- Limpiar una semana (ADR-0024) ---------------------------------------------------------------
+
+
+def _publisher(web: WebRuntime) -> CalendarPublisher:
+    if web.base.calendar_publisher is None:
+        raise SetupError("no hay agente Jefe configurado (config/agents/jefe.yaml y la política)")
+    return web.base.calendar_publisher
+
+
+def _event(entry: PublishedEntry, zone: ZoneInfo) -> Json:
+    start, end = entry.interval.start, entry.interval.end
+    # Sin id ni clave del evento: la interfaz no los necesita para nada.
+    return {
+        "day": start.astimezone(zone).date().isoformat(),
+        "span": _span(zone, start, end),
+        "title": printable(entry.title),
+        "start": start.isoformat(),
+        "end": end.isoformat(),
+    }
+
+
+def serialize_clear(preview: ClearPreview) -> Json:
+    zone = preview.zone
+    return {
+        "week": preview.week.render(),
+        "zone": zone.key,
+        "events": [_event(e, zone) for e in preview.events],
+    }
+
+
+@router.post("/limpieza/vista-previa")
+def limpieza_previa(request: Request, body: CalendarClearIn) -> JSONResponse:
+    web: WebRuntime = request.app.state.web
+    week = IsoWeek.parse(body.semana) if body.semana else None
+    return ok(serialize_clear(_publisher(web).clear_preview(week)))
+
+
+@router.post("/limpieza")
+def limpieza(request: Request, body: CalendarClearIn) -> JSONResponse:
+    web: WebRuntime = request.app.state.web
+    week = IsoWeek.parse(body.semana) if body.semana else None
+    with web.writing():
+        result = _publisher(web).clear(week)
+    _cache(request).entries = {}  # lo publicado cambió
+    return ok({**serialize_clear(result.preview), "deleted": result.deleted})

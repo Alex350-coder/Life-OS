@@ -25,5 +25,7 @@
   "POST /api/propuestas/rechazo",
   "GET /api/indicadores",
   "GET /api/calendario",
-  "GET /api/calendario/disponibilidad"
+  "GET /api/calendario/disponibilidad",
+  "POST /api/calendario/limpieza/vista-previa",
+  "POST /api/calendario/limpieza"
 ]

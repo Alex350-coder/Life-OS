@@ -20,7 +20,8 @@ import type { LifeosStore } from "./store";
 import type { Ventana } from "./ventana";
 import { crearAgentes } from "./ventanas/agentes";
 import { crearCoach } from "./ventanas/coach";
-import { crearAyuda, crearCalendario, crearHistorial, crearIndicadores, crearPropuestas } from "./ventanas/consultas";
+import { crearCalendario } from "./ventanas/calendario";
+import { crearAyuda, crearHistorial, crearIndicadores, crearPropuestas } from "./ventanas/consultas";
 import { crearJefe } from "./ventanas/jefe";
 import { crearTareas } from "./ventanas/tareas";
 
