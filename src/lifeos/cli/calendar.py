@@ -5,6 +5,8 @@
 - `conectar --lectura | --escritura`: autoriza un permiso en el navegador (uno cada vez).
 - `disponibilidad [--semana]`: intervalos ocupados y choques con el plan vigente.
 - `publicar [--semana] [--confirmar]`: sin `--confirmar` solo muestra el cambio; con él lo aplica.
+- `limpiar [--semana] [--confirmar]`: borra los eventos de Life OS de una semana (ADR-0024); sin
+  `--confirmar` solo muestra qué se borraría.
 - `revocar`: revoca el acceso en Google y borra los tokens locales.
 
 Solo traduce argumentos y resultados. Códigos de salida: 0 correcto, 1 rechazo o error,
@@ -20,7 +22,11 @@ from pathlib import Path
 from typing import NoReturn, TextIO
 from zoneinfo import ZoneInfo
 
-from lifeos.application.calendar_publication import CalendarPreview, CalendarPublisher
+from lifeos.application.calendar_publication import (
+    CalendarPreview,
+    CalendarPublisher,
+    ClearPreview,
+)
 from lifeos.application.jefe import ExternalView
 from lifeos.bootstrap import STARTUP_ERRORS, Settings, build_runtime, calendar_access
 from lifeos.cli.output import console
@@ -59,6 +65,9 @@ def _parser() -> argparse.ArgumentParser:
     publicar = commands.add_parser("publicar", help="publicar el plan aprobado")
     publicar.add_argument("--semana", help="AAAA-Wnn (por defecto, la actual)")
     publicar.add_argument("--confirmar", action="store_true", help="aplicar el cambio mostrado")
+    limpiar = commands.add_parser("limpiar", help="borrar los eventos de Life OS de una semana")
+    limpiar.add_argument("--semana", help="AAAA-Wnn (por defecto, la actual)")
+    limpiar.add_argument("--confirmar", action="store_true", help="borrar lo mostrado")
     commands.add_parser("revocar", help="revocar el acceso y borrar los tokens locales")
     return parser
 
@@ -146,6 +155,30 @@ def _publish(publisher: CalendarPublisher, week: IsoWeek | None, confirm: bool, 
     return EXIT_OK
 
 
+def _print_clear(preview: ClearPreview, out: TextIO) -> None:
+    if not preview.events:
+        print(f"No hay eventos de Life OS publicados para {preview.week}.", file=out)
+        return
+    print(f"Eventos de Life OS de {preview.week} en el calendario 'Life OS':", file=out)
+    for event in preview.events:
+        span = _span(preview.zone, event.interval.start, event.interval.end)
+        print(f"- borrar  {span} · {printable(event.title)}", file=out)
+
+
+def _clear(publisher: CalendarPublisher, week: IsoWeek | None, confirm: bool, out: TextIO) -> int:
+    if not confirm:
+        preview = publisher.clear_preview(week)
+        _print_clear(preview, out)
+        if preview.events:
+            print("Nada se borró. Revisa la lista y repite con --confirmar.", file=out)
+        return EXIT_OK
+    result = publisher.clear(week)
+    _print_clear(result.preview, out)
+    if result.preview.events:
+        print(f"Borrado(s): {result.deleted} evento(s).", file=out)
+    return EXIT_OK
+
+
 def _revoke(access: CalendarAccess, out: TextIO) -> int:
     report = access.revoke()
     if not (report.revoked or report.already_invalid or report.removed):
@@ -205,6 +238,8 @@ def main(
         if args.orden == "disponibilidad":
             _print_availability(runtime.jefe.eventos_externos(week), stdout)
             return EXIT_OK
+        if args.orden == "limpiar":
+            return _clear(runtime.calendar_publisher, week, args.confirmar, stdout)
         return _publish(runtime.calendar_publisher, week, args.confirmar, stdout)
     except LifeOSError as error:
         print(f"Error: {printable(str(error))}", file=stderr)
