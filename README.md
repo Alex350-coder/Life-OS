@@ -99,10 +99,15 @@ uv run lifeos-web                            # escucha solo en 127.0.0.1:8765 (L
   - El puerto se abre en exclusiva. Si ya hay un `lifeos-web` en marcha, el segundo no arranca (`no se pudo abrir 127.0.0.1:8765`).
 - **Interfaz: el edificio** (adaptada de [Habblaud](https://github.com/marmottajr/habblaud); ver [Créditos](#créditos)):
   - Un mundo pixel art con una sala por agente: *Tu espacio*, *Oficina del Jefe*, *Oficina del Coach* y una por especialista. Cada estado sale de datos reales de tu bóveda.
-  - Un clic en un agente o en su sala abre su oficina; en un especialista, solo su ficha. Las ventanas son compactas: pestañas, listas paginadas y detalles plegados. La barra superior abre las mismas ventanas: Tareas, Semana, Hoy, Agentes, Propuestas, Historial, Indicadores y Calendario (solo lectura).
+  - Un clic en un agente o en su sala abre su oficina; en un especialista, solo su ficha. Las ventanas son compactas: pestañas, listas paginadas y detalles plegados. La barra superior abre las mismas ventanas: Tareas, Semana, Hoy, Agentes, Propuestas, Historial, Indicadores y Calendario.
   - *Semana (Jefe):* proponer, aprobar y replanificar, con los conflictos del validador a la vista.
   - *Hoy (Coach):* el día, el check-in y el cierre; «Confirmar» solo se habilita tras la vista previa.
   - *Tareas:* captura rápida, búsqueda por área, estado y texto, y próximos vencimientos.
+  - *Calendario:* tres pestañas.
+    - **Mes:** cada día muestra los bloques de trabajo del plan y las tareas que vencen. Se navega con ‹ ›, «Hoy» y las flechas del teclado. La casilla «Mostrar hechas y canceladas» muestra también esas tareas.
+    - **Clic en un día:** su detalle, con los bloques en orden de hora (trabajo, fijo y protegido), lo que vence y, con permiso de lectura, «Ver ocupado en Google».
+    - **Disponibilidad:** lo ocupado de la semana y los choques con el plan, y «Limpiar la semana en Google» (ver [Google Calendar](#google-calendar-fase-7-adr-0017)).
+    - **Estado:** los permisos conectados.
   - *Agentes:* permisos efectivos, uso del mes, importar, probar, ejecutar, ciclo de vida y exportar especialistas.
   - Panel lateral de salas y agentes, actividad desde el historial y avisos de lo nuevo.
   - Cada una de las rutas de la API tiene un botón o una ventana: lo comprueban `tests/web/test_edificio_rutas.py` y `web/src/lifeos-edificio/inventario.test.ts`.
@@ -163,12 +168,18 @@ uv run lifeos-calendario estado                        # qué permisos están co
 uv run lifeos-calendario disponibilidad --semana 2026-W46   # ocupado y choques con el plan
 uv run lifeos-calendario publicar --semana 2026-W46         # muestra el cambio; no escribe
 uv run lifeos-calendario publicar --semana 2026-W46 --confirmar   # publica el plan aprobado
+uv run lifeos-calendario limpiar --semana 2026-W46          # lista los eventos de Life OS que se borrarían
+uv run lifeos-calendario limpiar --semana 2026-W46 --confirmar    # los borra de Google (ADR-0024)
 uv run lifeos-calendario revocar                       # revoca en Google y borra los tokens locales
 ```
 - **Lectura.** Solo intervalos ocupados de tu calendario principal, nunca títulos. `semana` los evita y los anota en `## Eventos externos` con la fuente y la confianza (*alta*; *media* si duran 12 h o más). `aprobar` los vuelve a leer: si Google no responde, no aprueba. Un evento marcado en Google como **Disponible** no bloquea tiempo: úsalo para recordatorios de todo el día.
 - **Escritura.** Solo los bloques de trabajo de un plan **aprobado**, en un calendario propio "Life OS". Nunca toca tus eventos. Republicar no duplica nada: lo que sobra se borra y lo cambiado a mano se restaura. Los bloques ya terminados no se crean ni se borran. La vista previa no escribe nada en Google y avisa si un bloque pisa ahora un evento.
 - **Permisos separados.** Cada `conectar` pide un único permiso. Si Google concede otros, el token se revoca y no se guarda. Los tokens viven en `~/.lifeos` (`LIFEOS_TOKENS_DIR`), fuera de este proyecto y de OneDrive.
-- **Web (solo lectura, Fase 10).** La pestaña Calendario muestra qué permisos están conectados y lo ocupado de la semana, con los choques con el plan. Conectar, publicar y revocar siguen solo aquí, en la CLI, porque necesitan el navegador, la vista previa y `--confirmar`. Si conectas la lectura con `lifeos-web` en marcha, reinícialo para verla.
+- **Limpiar una semana (ADR-0024).** Borra todos los eventos que Life OS publicó para esa semana en su calendario "Life OS", también los pasados, y nada más. No hace falta que el plan esté aprobado. Cada borrado queda en el log de auditoría. Para recuperarlos, vuelve a publicar el plan aprobado.
+- **Web.** La ventana Calendario muestra los permisos, lo ocupado de la semana y los choques con el plan.
+  - **Limpiar desde la web:** Calendario → Disponibilidad → «Ver qué se borraría» → «Borrar de Google». El botón de borrar solo se activa después de ver la lista de esa misma semana; cambiar la semana lo vuelve a bloquear.
+  - **Solo en la CLI:** conectar, publicar y revocar, porque necesitan el navegador, la vista previa y `--confirmar`.
+  - Si conectas un permiso con `lifeos-web` en marcha, reinícialo para usarlo.
 - **Revocar.** Google revoca los dos permisos juntos. Si quitas el acceso desde tu cuenta de Google, Life OS lo detecta en el siguiente uso y pide volver a conectar. En modo de pruebas, Google caduca el acceso a los 7 días: basta con volver a conectar.
 
 ## Especialistas y registro de agentes (Fase 8; ADR-0004 y ADR-0018)
