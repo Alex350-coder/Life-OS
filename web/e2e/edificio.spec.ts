@@ -190,6 +190,34 @@ test("el calendario muestra el mes con el plan aprobado y el detalle del día al
   expect(problems.filter((p) => !/status of (409|503)/.test(p))).toEqual([]);
 });
 
+test("«Limpiar» vacía la actividad, se recuerda en el navegador y el historial lo conserva todo", async ({ page }) => {
+  const problems = vigilar(page);
+  await page.goto("/");
+  const filas = page.locator("#ui-feed .ui-feed__item");
+  await expect(filas.first()).toBeVisible(); // las pruebas anteriores dejaron actividad real
+  const limpiar = page.locator("#ui-feed").getByRole("button", { name: "Limpiar" });
+  await limpiar.click();
+  await expect(filas).toHaveCount(0);
+  await expect(limpiar).toBeDisabled();
+
+  // Recordado en este navegador (recargar se prueba en store.test.ts: aquí gastaría el límite de peticiones).
+  const guardado = await page.evaluate(() => localStorage.getItem("lifeos:actividad:limpiada"));
+  expect(JSON.parse(guardado ?? "null")).toMatchObject({ hasta: expect.any(Number), ids: expect.any(Array) });
+
+  const historial = await abrir(page, "historial", "historial");
+  await expect(historial.locator(".lo-item").first()).toBeVisible(); // el log de auditoría sigue completo
+  await historial.getByRole("button", { name: "Cerrar (Esc)" }).click();
+
+  // Replanificar escribe una revisión nueva (-r1) y queda en la auditoría: lo nuevo sí aparece. Se usa esta
+  // acción porque el servidor E2E tiene el reloj fijo: repetir una acción ya hecha daría un registro idéntico.
+  const jefe = await abrir(page, "jefe", "jefe");
+  await jefe.getByRole("button", { name: "Replanificar desde ahora" }).click();
+  await expect(jefe.locator(".lo-status")).toBeVisible();
+  await expect(filas.first()).toBeVisible();
+  await expect(page.locator("#ui-feed")).toContainText("Jefe");
+  expect(problems).toEqual([]);
+});
+
 test("ninguna ventana ocupa demasiado: compacta y paginada", async ({ page }) => {
   await page.goto("/");
   for (const id of VENTANAS) {
