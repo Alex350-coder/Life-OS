@@ -144,6 +144,7 @@ export function crearAyuda(): Ventana {
           ["Oficina del Jefe", "Proponer, aprobar y replanificar la semana."],
           ["Oficina del Coach", "El día de hoy, el check-in y el cierre."],
           ["Especialistas", "Probar, ejecutar, ciclo de vida y exportación."],
+          ["Actividad", "Lo último que pasó. «Limpiar» vacía el panel; el Historial lo conserva todo."],
         ]),
       ],
     },
