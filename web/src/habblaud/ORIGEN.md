@@ -48,7 +48,7 @@ Regenerar, desde `project/`:
 | `ui/avatar.ts` | `client/src/ui/avatar.ts` | copiado (solo cabecera de origen e importaciones relativas) |
 | `ui/context.ts` | `client/src/ui/context.ts` | modificado: el contexto usa `SnapshotSource` (lo implementa el store de LifeOS) |
 | `ui/dom.ts` | `client/src/ui/dom.ts` | modificado: SVG con `setSvg` (ui/svg.ts) en lugar de `innerHTML` |
-| `ui/feed.ts` | `client/src/ui/feed.ts` | modificado: SVG con `setSvg` (ui/svg.ts) en lugar de `innerHTML` |
+| `ui/feed.ts` | `client/src/ui/feed.ts` | modificado: SVG con `setSvg` (ui/svg.ts) en lugar de `innerHTML`; LifeOS: método `clear()` y botón «Limpiar» opcional (`onClear`) que vacía solo la vista |
 | `ui/format.ts` | `client/src/ui/format.ts` | copiado (solo cabecera de origen e importaciones relativas) |
 | `ui/hovertip.ts` | `client/src/ui/hovertip.ts` | copiado (solo cabecera de origen e importaciones relativas) |
 | `ui/icons.ts` | `client/src/ui/icons.ts` | copiado (solo cabecera de origen e importaciones relativas) |
@@ -126,7 +126,7 @@ Regenerar, desde `project/`:
 | `art/character/appearance-move.test.ts` | `client/src/art/character/appearance-move.test.ts` | modificado: prueba: declara el entorno node de Vitest, como en Habblaud |
 | `art/seasonal.test.ts` | `client/src/art/seasonal.test.ts` | modificado: prueba: declara el entorno node de Vitest, como en Habblaud |
 | `audio/scheduler.test.ts` | `client/src/audio/scheduler.test.ts` | modificado: prueba: declara el entorno node de Vitest, como en Habblaud |
-| `ui/feed.test.ts` | `client/src/ui/feed.test.ts` | modificado: el DOM falso de la prueba implementa `replaceChildren` (lo usa `setSvg`); prueba: declara el entorno node de Vitest, como en Habblaud |
+| `ui/feed.test.ts` | `client/src/ui/feed.test.ts` | modificado: el DOM falso de la prueba implementa `replaceChildren` (lo usa `setSvg`); prueba: declara el entorno node de Vitest, como en Habblaud; LifeOS: pruebas del botón «Limpiar» |
 | `ui/format.test.ts` | `client/src/ui/format.test.ts` | modificado: prueba: declara el entorno node de Vitest, como en Habblaud |
 | `ui/model.test.ts` | `client/src/ui/model.test.ts` | modificado: prueba: declara el entorno node de Vitest, como en Habblaud |
 | `ui/prefs.test.ts` | `client/src/ui/prefs.test.ts` | modificado: prueba: declara el entorno node de Vitest, como en Habblaud |

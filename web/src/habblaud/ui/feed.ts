@@ -31,10 +31,12 @@ export class FeedPanel implements UiComponent {
   private toggleBtn: HTMLButtonElement;
   private empty: HTMLElement;
   private filterNote: HTMLElement;
+  /** LifeOS: «Limpiar» (solo si quien monta el panel pasa `onClear`). */
+  private clearBtn: HTMLButtonElement | null;
   /** Aparência/conta dos agentes com eventos guardados (o feed sobrevive à saída do agente). */
   private meta = new Map<string, AgentMeta>();
 
-  constructor(private ctx: UiContext) {
+  constructor(private ctx: UiContext, opts: { onClear?: () => void } = {}) {
     this.list = h('ol', { class: 'ui-feed__list', role: 'log', attrs: { 'aria-label': tr('Eventos recentes'), 'aria-live': 'off' } });
     this.rows = new KeyedList<FeedItem>(this.list, {
       key: (f) => f.id,
@@ -46,6 +48,14 @@ export class FeedPanel implements UiComponent {
     this.ticker = h('span', { class: 'ui-feed__ticker', attrs: { 'aria-hidden': 'true' } });
     this.filterNote = h('span', { class: 'ui-feed__filter', hidden: true });
     this.toggleBtn = h('button', { class: 'ui-icon-btn ui-icon-btn--sm', type: 'button', on: { click: () => ctx.togglePanel('feed') } });
+    const onClear = opts.onClear;
+    this.clearBtn = onClear === undefined ? null : h('button', {
+      class: 'ui-btn ui-btn--sm ui-feed__clear',
+      type: 'button',
+      text: 'Limpiar',
+      title: 'Vaciar esta lista. El Historial lo conserva todo.',
+      on: { click: () => { onClear(); this.clear(); } },
+    });
     const scroller = h('div', { class: 'ui-feed__scroll' }, this.list, this.empty);
     scroller.addEventListener('scroll', () => {
       this.scrolledUp = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight > 24;
@@ -59,6 +69,7 @@ export class FeedPanel implements UiComponent {
         { class: 'ui-feed__head' },
         h('button', { class: 'ui-feed__title', type: 'button', on: { click: () => ctx.togglePanel('feed') } }, h('h2', { text: tr('Atividade') }), this.filterNote, this.ticker),
         this.newPill,
+        this.clearBtn,
         this.toggleBtn,
       ),
       scroller,
@@ -101,6 +112,7 @@ export class FeedPanel implements UiComponent {
     }
     const open = this.ctx.isPanelOpen('feed');
     const paused = this.hovering || this.scrolledUp;
+    if (this.clearBtn) this.clearBtn.disabled = this.items.length + this.pending.length === 0;
     if (this.pending.length && (!paused || !open)) this.flush();
     this.pruneMeta();
 
@@ -178,6 +190,18 @@ export class FeedPanel implements UiComponent {
     requestAnimationFrame(() => {
       scroller.scrollTop = scroller.scrollHeight;
     });
+  }
+
+  /** LifeOS: vacía la lista y lo pendiente. Lo que llegue después aparece como siempre. */
+  clear(): void {
+    this.items = [];
+    this.pending = [];
+    this.pendingCounts.clear();
+    this.hovering = false;
+    this.scrolledUp = false;
+    this.rows.sync([]);
+    this.pruneMeta();
+    this.ctx.invalidate();
   }
 
   private flushSoon(): void {
