@@ -13,6 +13,15 @@ import { ES } from "../habblaud/shared/locales/es";
 registerDictionary("es", ES);
 setLocale("es");
 
+/** localStorage, o null si el navegador lo bloquea (entonces la limpieza de la actividad no se recuerda). */
+function almacenLocal(): Storage | null {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+}
+
 async function start(): Promise<void> {
   const [{ createWorld }, { LifeosStore }, { montarInterfaz }] = await Promise.all([
     import("../habblaud/world/index"),
@@ -22,7 +31,7 @@ async function start(): Promise<void> {
   const canvas = document.getElementById("world");
   const root = document.getElementById("ui");
   if (!(canvas instanceof HTMLCanvasElement) || root === null) return;
-  const store = new LifeosStore();
+  const store = new LifeosStore({ almacen: almacenLocal() });
   const world = createWorld(canvas, store);
   montarInterfaz(root, store, world);
   store.start();
