@@ -6,7 +6,7 @@ import { ApiError, get } from "../api/client";
 import type { Agents, Briefing, HistoryEntry, ReviewItem, Task } from "../api/types";
 import type { AgentInfo, FeedItem, Notice, OfficeSnapshot, RoomInfo } from "../habblaud/shared/types";
 import type { ConnectionState, SnapshotSource, SourceEvents } from "../habblaud/world/source";
-import { guardarLimpieza, leerLimpieza, momentoDeLimpieza, posteriores, type Almacen } from "./actividad";
+import { guardarLimpieza, leerLimpieza, limpiezaDe, posteriores, type Almacen, type Limpieza } from "./actividad";
 import { toFeed, toSnapshot, type LifeosData } from "./adapter";
 
 export const REFRESH_MS = 60_000;
@@ -73,8 +73,8 @@ export class LifeosStore implements SnapshotSource {
   private readonly load: () => Promise<Loaded>;
   private readonly now: () => number;
   private readonly almacen: Almacen | null;
-  /** Momento de la última limpieza de la actividad (solo la vista; el historial no cambia). */
-  private limpiada: number | null;
+  /** Hasta dónde se limpió la actividad (solo la vista; el historial no cambia). */
+  private limpiada: Limpieza | null;
 
   constructor(options: StoreOptions = {}) {
     this.load = options.load ?? loadFromApi;
@@ -85,7 +85,7 @@ export class LifeosStore implements SnapshotSource {
 
   /** Vacía la actividad. Desde ahora solo se muestra (y se avisa de) lo posterior. Nada se borra del log. */
   limpiarActividad(): void {
-    this.limpiada = momentoDeLimpieza(this.feed, this.now());
+    this.limpiada = limpiezaDe(this.feed, this.now());
     guardarLimpieza(this.almacen, this.limpiada);
     this.feed = [];
   }
