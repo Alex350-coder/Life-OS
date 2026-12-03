@@ -73,6 +73,7 @@ def task(item: LocatedTask) -> Json:
         "priority": str(data.priority),
         "due": data.due.isoformat() if data.due else None,
         "scheduled": data.scheduled.isoformat() if data.scheduled else None,
+        "completed": data.completed.isoformat() if data.completed else None,
         "path": _text(item.path),
         "archived": item.archived,
     }

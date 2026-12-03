@@ -13,6 +13,7 @@ from fastapi.routing import APIRouter
 
 from lifeos.web.agents_routes import router as agents_router
 from lifeos.web.calendar_routes import router as calendar_router
+from lifeos.web.constancy_routes import router as constancy_router
 from lifeos.web.indicators_routes import router as indicators_router
 from lifeos.web.routes import router as base_router
 
@@ -31,5 +32,7 @@ def _routes(*routers: APIRouter) -> set[str]:
 def test_edificio_inventory_matches_every_api_route() -> None:
     inventory = json.loads(INVENTORY.read_text(encoding="utf-8"))
     assert len(inventory) == len(set(inventory)), "rutas repetidas en rutas.json"
-    actual = _routes(base_router, agents_router, indicators_router, calendar_router)
+    actual = _routes(
+        base_router, agents_router, indicators_router, calendar_router, constancy_router
+    )
     assert set(inventory) == actual

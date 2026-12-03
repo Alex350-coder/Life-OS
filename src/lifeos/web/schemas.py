@@ -17,6 +17,11 @@ class _Strict(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
 
+class GymIn(_Strict):
+    fue: StrictBool
+    dia: str | None = Field(default=None, max_length=10)  # AAAA-MM-DD; vacío = hoy
+
+
 class CaptureIn(_Strict):
     texto: str = Field(min_length=1, max_length=MAX_TEXT)
 
