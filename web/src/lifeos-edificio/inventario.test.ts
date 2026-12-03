@@ -1,8 +1,8 @@
 // «Todas y cada una de las acciones»: cada ruta de la API (rutas.json, sincronizado con el servidor por
 // tests/web/test_edificio_rutas.py) tiene un botón o una ventana en el edificio, y ningún botón queda sin destino.
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { Agents, ImportedAgent, ReviewItem } from "../api/types";
-import { installFakeApi, ok } from "../test/fakeApi";
+import type { Agents, ImportedAgent, ReviewItem, Task } from "../api/types";
+import { briefing, installFakeApi, ok } from "../test/fakeApi";
 import { botonesBarra, crearVentanas, oficina } from "./interfaz";
 import { COACH_ROOM, JEFE_ROOM, OWNER_ID, OWNER_ROOM } from "./adapter";
 import rutas from "./rutas.json";
@@ -24,11 +24,21 @@ const PROPUESTA: ReviewItem = {
 };
 const USO = { month: "2026-11", rows: [], total: { agent: "", ritual: "", calls: 0, attempts: 0, errors: 0, tokens_prompt: 0, tokens_completion: 0, tokens_unknown: 0, cost_estimated_usd: "0", cost_unknown: 0 }, malformed: 0 };
 
+const TAREA: Task = { id: "t-aaaaaa", title: "Informe", status: "programada", area: "universidad", effort: "1h", progress: null, priority: "media", due: null, scheduled: null, completed: null, path: "x.md", archived: false };
+
 async function conDatos() {
-  installFakeApi({ "GET /api/agentes": ok(AGENTES), "GET /api/uso": ok(USO), "GET /api/propuestas": ok({ items: [PROPUESTA], skipped: [] }) });
+  installFakeApi({
+    "GET /api/agentes": ok(AGENTES),
+    "GET /api/uso": ok(USO),
+    "GET /api/propuestas": ok({ items: [PROPUESTA], skipped: [] }),
+    "GET /api/hoy": ok(briefing()),
+    "GET /api/tareas": ok([TAREA]),
+  });
   const m = montar();
   m.ventanas.agentes.open();
   m.ventanas.propuestas.open();
+  m.ventanas.coach.open(); // las casillas de las tareas de hoy (completar y reabrir)
+  await vi.waitFor(() => expect(m.root.querySelector(".lo-hecha")).not.toBeNull());
   await vi.waitFor(() => expect(m.root.querySelector('[data-ruta="POST /api/propuestas/rechazo"]')).not.toBeNull());
   await vi.waitFor(() => expect(m.root.querySelector('[data-ruta="POST /api/agentes/{agent_id}/ejecucion"]')).not.toBeNull());
   return m;

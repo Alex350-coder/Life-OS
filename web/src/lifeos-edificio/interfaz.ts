@@ -21,6 +21,7 @@ import type { Ventana } from "./ventana";
 import { crearAgentes } from "./ventanas/agentes";
 import { crearCoach } from "./ventanas/coach";
 import { crearCalendario } from "./ventanas/calendario";
+import { crearConstancia } from "./ventanas/constancia";
 import { crearAyuda, crearHistorial, crearIndicadores, crearPropuestas } from "./ventanas/consultas";
 import { crearJefe } from "./ventanas/jefe";
 import { crearTareas } from "./ventanas/tareas";
@@ -37,6 +38,7 @@ export interface Ventanas {
   historial: Ventana;
   indicadores: Ventana;
   calendario: Ventana;
+  constancia: Ventana;
   ayuda: Ventana;
 }
 
@@ -50,6 +52,7 @@ export function crearVentanas(refrescar: () => void): Ventanas {
     historial: crearHistorial(),
     indicadores: crearIndicadores(),
     calendario: crearCalendario(),
+    constancia: crearConstancia(refrescar),
     ayuda: crearAyuda(),
   };
 }
@@ -76,6 +79,7 @@ export function botonesBarra(v: Ventanas, salir: () => Promise<void>): BotonBarr
     { id: "historial", label: "Historial", icon: ICONOS.historial, onClick: abrir(v.historial) },
     { id: "indicadores", label: "Indicadores", icon: ICONOS.indicadores, onClick: abrir(v.indicadores) },
     { id: "calendario", label: "Calendario", icon: ICONOS.calendario, onClick: abrir(v.calendario) },
+    { id: "constancia", label: "Constancia", icon: ICONOS.constancia, onClick: abrir(v.constancia) },
     { id: "salir", label: "Cerrar sesión", icon: ICONOS.salir, ruta: RUTA.cerrarSesion, onClick: () => void salir() },
   ];
 }

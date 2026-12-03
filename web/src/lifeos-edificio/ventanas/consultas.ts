@@ -145,6 +145,8 @@ export function crearAyuda(): Ventana {
           ["Oficina del Coach", "El día de hoy, el check-in y el cierre."],
           ["Especialistas", "Probar, ejecutar, ciclo de vida y exportación."],
           ["Actividad", "Lo último que pasó. «Limpiar» vacía el panel; el Historial lo conserva todo."],
+          ["Constancia", "Los días que completaste tareas y los que fuiste al gimnasio, como en GitHub."],
+          ["Hoy", "Marca la casilla de una tarea para completarla al instante; desmárcala para deshacerlo."],
         ]),
       ],
     },
