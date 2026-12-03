@@ -118,10 +118,16 @@ def _summary(change: TaskChange) -> str:
 
 
 def summary_entries(
-    changes: Sequence[TaskChange], unanswered: Sequence[TaskId], at: time
+    changes: Sequence[TaskChange],
+    unanswered: Sequence[TaskId],
+    at: time,
+    *,
+    done: Sequence[TaskId] = (),
 ) -> tuple[CheckInEntry, ...]:
-    """Líneas para `## Cierre`: una por respuesta y una por tarea sin respuesta."""
+    """Líneas para `## Cierre`: una por respuesta, una por tarea ya hecha con la casilla
+    (ADR-0025) y una por tarea sin respuesta."""
     entries = [CheckInEntry(at, _summary(change)) for change in changes]
+    entries += [CheckInEntry(at, f"ya hecha: {task_id} (casilla)") for task_id in done]
     entries += [
         CheckInEntry(at, f"sin respuesta: {task_id} (sin cambios)") for task_id in unanswered
     ]

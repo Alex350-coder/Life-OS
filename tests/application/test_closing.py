@@ -218,3 +218,24 @@ def test_from_four_in_the_morning_the_new_day_is_closed(
 ) -> None:
     with pytest.raises(NoDailyPlanError):
         _closing(vault, audit, at(MON, "04:00") + timedelta(days=1)).preview(ANSWERS)
+
+
+# --- Tareas ya completadas con la casilla (ADR-0025) ------------------------------------------
+
+
+@pytest.mark.usefixtures("seeded")
+def test_tasks_already_completed_are_not_asked_again(
+    vault: FilesystemVault, audit: MemoryAuditLog
+) -> None:
+    text = vault.read(TASKS_NOTE).text.replace("- [ ] Informe de redes", "- [x] Informe de redes")
+    vault.write(TASKS_NOTE, text, expected=vault.read(TASKS_NOTE).version)
+    preview = _closing(vault, audit).preview(())
+    assert preview.done == (A,)
+    assert preview.unanswered == (B, C)
+
+    result = _closing(vault, audit).apply((ClosingAnswer(B, AnswerKind.HECHA),))
+    closing = vault.read(MONDAY).text.split("## Cierre", 1)[1]
+    assert "ya hecha: t-aaaaaa (casilla)" in closing
+    assert "sin respuesta: t-cccccc" in closing
+    assert "sin respuesta: t-aaaaaa" not in closing
+    assert result.preview.done == (A,)

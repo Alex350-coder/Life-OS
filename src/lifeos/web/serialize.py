@@ -213,6 +213,7 @@ def closing_preview(preview: ClosingPreview) -> Json:
         "unanswered": [_text(t) for t in preview.unanswered],
         "missed": _blocks(preview.missed, preview.zone),
         "closed": preview.closed,
+        "done": [_text(t) for t in preview.done],
     }
 
 
