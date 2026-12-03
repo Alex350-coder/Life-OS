@@ -102,6 +102,8 @@ uv run lifeos-web                            # escucha solo en 127.0.0.1:8765 (L
   - Un clic en un agente o en su sala abre su oficina; en un especialista, solo su ficha. Las ventanas son compactas: pestañas, listas paginadas y detalles plegados. La barra superior abre las mismas ventanas: Tareas, Semana, Hoy, Agentes, Propuestas, Historial, Indicadores y Calendario.
   - *Semana (Jefe):* proponer, aprobar y replanificar, con los conflictos del validador a la vista.
   - *Hoy (Coach):* el día, el check-in y el cierre; «Confirmar» solo se habilita tras la vista previa.
+    - **Casillas de las tareas de hoy** (las del plan de hoy y las que vencen hoy): marcar la completa al instante y desmarcar lo deshace. El cierre ya no pregunta por lo marcado.
+  - *Constancia:* dos gráficos tipo GitHub de 53 semanas, uno con los días que completaste tareas y otro con los que fuiste al gimnasio, más el botón «¿Fuiste al gimnasio hoy?» (ver [Constancia](#constancia-tareas-completadas-y-gimnasio-adr-0025)).
   - *Tareas:* captura rápida, búsqueda por área, estado y texto, y próximos vencimientos.
   - *Calendario:* tres pestañas.
     - **Mes:** cada día muestra los bloques de trabajo del plan y las tareas que vencen. Se navega con ‹ ›, «Hoy» y las flechas del teclado. La casilla «Mostrar hechas y canceladas» muestra también esas tareas.
@@ -146,6 +148,23 @@ uv run lifeos-web                            # escucha solo en 127.0.0.1:8765 (L
 - **Estado.** `state/rituales.json` guarda qué se envió y `state/servicio.lock` impide dos servicios a la vez. Si `rituales.json` se daña, el servicio lo dice: revísalo o bórralo (puede repetir los avisos de hoy).
 - **Privacidad.** Los mensajes pasan por los servidores de Telegram. El audio se transcribe en este PC y no se guarda.
 - **Voz en segundo plano.** El bot contesta «la estoy transcribiendo» y sigue atendiendo mensajes y rituales; cuando termina, te envía el texto. El offset de Telegram se guarda en `state/telegram.json`: tras un reinicio no se repiten capturas.
+
+## Constancia: tareas completadas y gimnasio (ADR-0025)
+- **Fecha de completado.** Completar una tarea (con la casilla de Hoy o con «hecha» en el cierre) escribe `✅ AAAA-MM-DD` en su línea, el formato de Obsidian Tasks. Reabrirla quita la fecha y nada más.
+- **Gráfico de tareas.** Cuenta las tareas distintas completadas cada día:
+  - las que tienen la fecha `✅`, activas o archivadas;
+  - las `hecha: t-…` de `## Cierre` de cada nota `Diario/`, que reconstruyen los días anteriores a la fecha `✅`.
+
+  Una tarea que aparece en las dos solo cuenta una vez. Lo completado a mano en Obsidian sin fecha `✅` no se cuenta.
+- **Gimnasio.** Solo sí o no, en la nota del día:
+  ```markdown
+  ## Hábitos
+  - [gimnasio:: sí]
+  ```
+  - Si la nota del día no existe, se crea solo con esa sección; la publicación del plan la conserva.
+  - Nunca se deduce del plan: lo marcas tú. Se puede marcar un día pasado (hasta un año), nunca uno futuro.
+  - No guarda rutinas, pesos ni duración: no es un dato de Salud.
+- **API:** `POST /api/tareas/{id}/completar` y `/reabrir`, `GET /api/constancia?dias=N` (hasta 371) y `POST /api/gimnasio` (`{"fue": true, "dia": "AAAA-MM-DD"}`, `dia` opcional). Las escrituras se auditan como `propietario` (`completar_tarea`, `reabrir_tarea` y `registrar_gimnasio`).
 
 ## Respaldo cifrado de la bóveda (SEC-14; ADR-0016)
 ```bash
