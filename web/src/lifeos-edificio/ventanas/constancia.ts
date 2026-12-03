@@ -57,12 +57,14 @@ function grafico(id: string, dias: readonly ConstancyDay[], pintor: Pintor, resu
   return h("div", { class: "lo-rejilla", role: "img", attrs: { "data-grafico": id, "aria-label": resumen } }, scroll, h("p", { class: "lo-muted", text: resumen }));
 }
 
+const dias = (n: number): string => (n === 1 ? "1 día" : `${n} días`);
+
 function resumenes(c: Constancy): { tareas: string; gimnasio: string } {
   const t = rachas(c.days, (d) => d.tasks > 0);
   const g = rachas(c.days, (d) => d.gym === true);
   return {
-    tareas: `${t.total} días con tareas · racha ${t.actual} · mejor ${t.mejor}`,
-    gimnasio: `${g.total} días de gimnasio · racha ${g.actual} · mejor ${g.mejor}`,
+    tareas: `${dias(t.total)} con tareas · racha ${t.actual} · mejor ${t.mejor}`,
+    gimnasio: `${dias(g.total)} de gimnasio · racha ${g.actual} · mejor ${g.mejor}`,
   };
 }
 

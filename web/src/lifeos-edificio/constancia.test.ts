@@ -41,6 +41,12 @@ describe("ventana Constancia", () => {
     expect(w.el.textContent).toContain("Hoy: sin marcar");
   });
 
+  it("dice «1 día» en singular", async () => {
+    const { w } = abrir({ "GET /api/constancia": ok(constancia([[0, null], [1, true]])) });
+    await vi.waitFor(() => expect(w.el.textContent).toContain("1 día con tareas"));
+    expect(w.el.textContent).toContain("1 día de gimnasio");
+  });
+
   it("marcar el gimnasio de hoy lo guarda y recarga el gráfico", async () => {
     let fue = false;
     const { w, calls } = abrir({

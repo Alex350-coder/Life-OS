@@ -30,11 +30,17 @@ describe("rejilla de constancia", () => {
   });
 
   it("pone el nombre del mes en la primera columna de cada mes", () => {
-    const cols = columnas(dias("2026-10-26", Array.from({ length: 21 }, () => [0, null])));
+    const cols = columnas(dias("2026-10-05", Array.from({ length: 63 }, () => [0, null])));
     expect(etiquetasMes(cols)).toEqual([
       { columna: 0, texto: "oct" },
-      { columna: 1, texto: "nov" },
+      { columna: 4, texto: "nov" },
     ]);
+  });
+
+  it("omite el mes que no cabe antes del siguiente, como GitHub", () => {
+    // 2026-10-31 es sábado: la primera columna (26 de octubre al 1 de noviembre) es casi toda de octubre.
+    const cols = columnas(dias("2026-10-31", Array.from({ length: 30 }, () => [0, null])));
+    expect(etiquetasMes(cols).map((e) => e.texto)).toEqual(["nov"]);
   });
 
   it("racha actual (hoy cuenta si ya se cumplió; si no, desde ayer) y mejor racha", () => {

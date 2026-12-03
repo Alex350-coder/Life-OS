@@ -5,6 +5,7 @@ import type { ConstancyDay } from "../../api/types";
 const MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
 // Tareas a partir de las que se sube de nivel: 1, 2, 3-4 y 5 o más.
 const UMBRALES = [1, 2, 3, 5] as const;
+const MIN_COLUMNAS_MES = 3; // un mes con menos columnas antes del siguiente no lleva nombre (se pisarían)
 
 export type Columna = (ConstancyDay | null)[];
 
@@ -39,7 +40,10 @@ export function etiquetasMes(cols: readonly Columna[]): { columna: number; texto
     if (mes !== anterior) out.push({ columna: i, texto: MESES[Number(mes.slice(5)) - 1] ?? "" });
     anterior = mes;
   });
-  return out;
+  return out.filter((e, i) => {
+    const siguiente = out[i + 1];
+    return siguiente === undefined || siguiente.columna - e.columna >= MIN_COLUMNAS_MES;
+  });
 }
 
 /**
