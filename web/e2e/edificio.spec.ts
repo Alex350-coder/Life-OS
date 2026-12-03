@@ -109,7 +109,7 @@ test("clic en la sala del Jefe abre su oficina; las ventanas de consulta cargan 
   expect(problems).toEqual([]);
 });
 
-const VENTANAS = ["tareas", "jefe", "coach", "agentes", "propuestas", "historial", "indicadores", "calendario"];
+const VENTANAS = ["tareas", "jefe", "coach", "agentes", "propuestas", "historial", "indicadores", "calendario", "constancia"];
 
 test("un especialista se importa, se prueba y se ejecuta desde el edificio, y su propuesta se acepta", async ({ page }) => {
   const problems = vigilar(page);
@@ -215,6 +215,35 @@ test("«Limpiar» vacía la actividad, se recuerda en el navegador y el historia
   await expect(jefe.locator(".lo-status")).toBeVisible();
   await expect(filas.first()).toBeVisible();
   await expect(page.locator("#ui-feed")).toContainText("Jefe");
+  expect(problems).toEqual([]);
+});
+
+test("una casilla de Hoy completa y reabre una tarea; Constancia la cuenta y guarda el gimnasio", async ({ page }) => {
+  const problems = vigilar(page);
+  await page.goto("/");
+  const coach = await abrir(page, "coach", "coach");
+  const pendiente = coach.locator(".lo-hecha:not(.lo-hecha--si)").first();
+  await expect(pendiente).toBeVisible();
+  const titulo = (await pendiente.locator(".lo-hecha__titulo").textContent()) ?? "";
+  await pendiente.locator("input[type=checkbox]").check();
+  await expect(coach.locator(".lo-status")).toHaveText(`«${titulo}» completada.`);
+  type T = { title: string; status: string; completed: string | null };
+  const tras = (await api<T[]>(page, "/api/tareas")).find((t) => t.title === titulo);
+  expect(tras).toMatchObject({ status: "completada", completed: "2026-11-02" });
+
+  await coach.locator(".lo-hecha", { hasText: titulo }).locator("input[type=checkbox]").uncheck();
+  await expect(coach.locator(".lo-status")).toHaveText(`«${titulo}» vuelve a estar pendiente.`);
+  expect((await api<T[]>(page, "/api/tareas")).find((t) => t.title === titulo)?.completed).toBeNull();
+  await coach.getByRole("button", { name: "Cerrar (Esc)" }).click();
+
+  const constancia = await abrir(page, "constancia", "constancia");
+  const hoyTareas = constancia.locator('[data-grafico="tareas"] [data-dia="2026-11-02"]');
+  await expect(hoyTareas).toHaveAttribute("title", /tarea/); // el cierre de una prueba anterior ya completó una
+  await constancia.getByRole("button", { name: "Sí, fui" }).click();
+  await expect(constancia.locator(".lo-status")).toHaveText("Gimnasio de hoy: sí.");
+  await expect(constancia.locator('[data-grafico="gimnasio"] [data-dia="2026-11-02"]')).toHaveClass(/lo-celda--si/);
+  const dias = (await api<{ days: { day: string; gym: boolean | null }[] }>(page, "/api/constancia?dias=7")).days;
+  expect(dias.at(-1)).toMatchObject({ day: "2026-11-02", gym: true });
   expect(problems).toEqual([]);
 });
 
