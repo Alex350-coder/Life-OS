@@ -194,6 +194,18 @@ def test_update_task_changes_only_target_line(vault: FilesystemVault) -> None:
 
 
 @pytest.mark.usefixtures("seeded")
+def test_completing_writes_the_date_and_reopening_removes_it(vault: FilesystemVault) -> None:
+    done = update_task(vault, TaskId("t-222222"), checkbox=Checkbox.DONE, done_on=date(2026, 11, 3))
+    assert done.task.completed == date(2026, 11, 3)
+    assert vault.read(UNI).text.splitlines()[1].endswith("📅 2026-10-30 ✅ 2026-11-03")
+
+    reopened = update_task(vault, TaskId("t-222222"), checkbox=Checkbox.PENDING)
+    assert reopened.task.status is not TaskStatus.COMPLETADA
+    assert reopened.task.completed is None
+    assert vault.read(UNI).text == NOTE
+
+
+@pytest.mark.usefixtures("seeded")
 def test_update_task_rejects_id_change_and_invalid_values(vault: FilesystemVault) -> None:
     with pytest.raises(ValidationError):
         update_task(vault, TaskId("t-222222"), fields={"id": "t-888888"})

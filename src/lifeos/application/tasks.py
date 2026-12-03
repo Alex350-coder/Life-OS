@@ -24,6 +24,7 @@ from lifeos.domain.task_line import (
     TaskLine,
     parse_task_line,
     with_checkbox,
+    with_completion,
     with_field,
     with_id,
 )
@@ -361,8 +362,12 @@ def update_task(
     *,
     checkbox: Checkbox | None = None,
     fields: Mapping[str, str] | None = None,
+    done_on: date | None = None,
 ) -> LocatedTask:
-    """Cambia la casilla y/o campos de una tarea activa, sin tocar el resto de la nota."""
+    """Cambia la casilla y/o campos de una tarea activa, sin tocar el resto de la nota.
+
+    Con `done_on`, completar escribe esa fecha ✅; volver a `[ ]` quita la fecha (ADR-0025).
+    """
     changes = dict(fields or {})
     if "id" in changes:
         raise ValidationError("id", changes["id"], "el id de una tarea es inmutable")
@@ -375,6 +380,10 @@ def update_task(
             raise VersionConflictError(f"{located.path} cambió: la tarea {task_id} se movió")
         if checkbox is not None:
             line = with_checkbox(line, checkbox)
+        if checkbox is Checkbox.DONE and done_on is not None:
+            line = with_completion(line, done_on)
+        elif checkbox is Checkbox.PENDING:
+            line = with_completion(line, None)
         for key, value in changes.items():
             line = with_field(line, key, value)
         return line

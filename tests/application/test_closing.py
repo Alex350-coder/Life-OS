@@ -124,7 +124,9 @@ def test_apply_updates_tasks_closing_and_proposes_relocation(
     result = _closing(vault, audit).apply(ANSWERS)
     tasks = vault.read(TASKS_NOTE).text.splitlines()
     assert tasks[0].startswith("- [x] Informe de redes")
+    assert tasks[0].endswith(f"✅ {MON.isoformat()}")  # fecha de completado (ADR-0025)
     assert "[avance:: 40%]" in tasks[1] and "[esfuerzo:: 30m]" in tasks[1]
+    assert "✅" not in tasks[1]
     assert tasks[2] == TASKS.splitlines()[2]  # "no realizada": la tarea no cambia
     daily = vault.read(MONDAY).text
     closing = daily.split("## Cierre", 1)[1]

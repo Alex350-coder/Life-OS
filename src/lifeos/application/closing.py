@@ -227,7 +227,12 @@ class DailyClosing:
                     "actualizar_tarea",
                     str(answer.task_id),
                     partial(
-                        update_task, self._vault, answer.task_id, checkbox=checkbox, fields=fields
+                        update_task,
+                        self._vault,
+                        answer.task_id,
+                        checkbox=checkbox,
+                        fields=fields,
+                        done_on=preview.day,
                     ),
                     written,
                 )
