@@ -6,6 +6,7 @@ import { ApiError, get } from "../api/client";
 import type { Agents, Briefing, HistoryEntry, ReviewItem, Task } from "../api/types";
 import type { AgentInfo, FeedItem, Notice, OfficeSnapshot, RoomInfo } from "../habblaud/shared/types";
 import type { ConnectionState, SnapshotSource, SourceEvents } from "../habblaud/world/source";
+import { guardarLimpieza, leerLimpieza, limpiezaDe, posteriores, type Almacen, type Limpieza } from "./actividad";
 import { toFeed, toSnapshot, type LifeosData } from "./adapter";
 
 export const REFRESH_MS = 60_000;
@@ -18,6 +19,8 @@ type Listener<K extends keyof SourceEvents> = (value: SourceEvents[K]) => void;
 export interface StoreOptions {
   load?: () => Promise<Loaded>;
   now?: () => number;
+  /** Dónde recordar la limpieza de la actividad (localStorage en la página; ninguno en las pruebas). */
+  almacen?: Almacen | null;
 }
 
 const NO_PLAN_STATUS = 409;
@@ -69,10 +72,22 @@ export class LifeosStore implements SnapshotSource {
   };
   private readonly load: () => Promise<Loaded>;
   private readonly now: () => number;
+  private readonly almacen: Almacen | null;
+  /** Hasta dónde se limpió la actividad (solo la vista; el historial no cambia). */
+  private limpiada: Limpieza | null;
 
   constructor(options: StoreOptions = {}) {
     this.load = options.load ?? loadFromApi;
     this.now = options.now ?? Date.now;
+    this.almacen = options.almacen ?? null;
+    this.limpiada = leerLimpieza(this.almacen);
+  }
+
+  /** Vacía la actividad. Desde ahora solo se muestra (y se avisa de) lo posterior. Nada se borra del log. */
+  limpiarActividad(): void {
+    this.limpiada = limpiezaDe(this.feed, this.now());
+    guardarLimpieza(this.almacen, this.limpiada);
+    this.feed = [];
   }
 
   on<K extends keyof SourceEvents>(event: K, cb: Listener<K>): () => void {
@@ -130,7 +145,7 @@ export class LifeosStore implements SnapshotSource {
   private publish(data: LifeosData): void {
     this.rev += 1;
     const snapshot = toSnapshot(data, this.rev, this.snapshot ?? undefined);
-    const feed = toFeed(data.history, snapshot).sort((a, b) => a.activity.at - b.activity.at);
+    const feed = posteriores(toFeed(data.history, snapshot), this.limpiada).sort((a, b) => a.activity.at - b.activity.at);
     const fresh = this.seenFeed === null ? [] : feed.filter((f) => !this.seenFeed?.has(f.id));
     this.seenFeed = new Set(feed.map((f) => f.id));
     this.snapshot = snapshot;

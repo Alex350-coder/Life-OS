@@ -159,7 +159,8 @@ export function montarInterfaz(root: HTMLElement, store: LifeosStore, world: Wor
 
   const barra = new Barra(ctx, store, botonesBarra(ventanas, salir));
   const sidebar = new Sidebar(ctx);
-  const feed = new FeedPanel(ctx);
+  // «Limpiar» solo vacía la vista; el log de auditoría y la ventana Historial no cambian (ADR-0008).
+  const feed = new FeedPanel(ctx, { onClear: () => store.limpiarActividad() });
   const toasts = new Toasts(ctx);
   const banner = new AvisoConexion(ctx, store);
   const tip = new HoverTip(ctx);

@@ -12,6 +12,7 @@ borra la carpeta temporal.
 import shutil
 import sys
 import tempfile
+import time
 from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -26,6 +27,16 @@ PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 8799
 TOKEN = "token-e2e-inventado-" + "x" * 24  # inventado; solo vale para este servidor de pruebas
 PROJECT = Path(__file__).resolve().parent.parent
 NOW = datetime(2026, 11, 2, 7, 30, tzinfo=ZoneInfo("America/Lima"))
+# Toda la suite E2E usa UNA sesión y dura menos de un minuto: con el límite real de la API
+# (240 por minuto y sesión) se quedaba sin cupo al crecer. Solo aquí, el reloj del limitador
+# corre 4 veces más rápido. El límite real sigue igual y se prueba en
+# tests/web/test_sec11_access.py.
+RATE_CLOCK_SPEEDUP = 4.0
+
+
+def _rate_clock() -> float:
+    return time.monotonic() * RATE_CLOCK_SPEEDUP
+
 
 HORARIO = """---
 tipo: horario
@@ -87,6 +98,7 @@ def main() -> None:
             _workspace(base),
             port=PORT,
             clock=FixedClock(),
+            monotonic=_rate_clock,
             launch_token=LaunchToken(lambda: 0.0, value=TOKEN),
             dist_dir=PROJECT / "web" / "dist",
         )

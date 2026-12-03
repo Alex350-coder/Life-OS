@@ -69,7 +69,7 @@ function item(id: string, a: AgentInfo): FeedItem {
 }
 
 let elements: Element[];
-function panel(feed: FeedItem[] = [], agents: AgentInfo[] = []) {
+function panel(feed: FeedItem[] = [], agents: AgentInfo[] = [], onClear?: () => void) {
   let receive!: (fresh: FeedItem[]) => void;
   let social!: (e: SocialEvent) => void;
   const snapshot = { agents, rooms: [] };
@@ -81,7 +81,7 @@ function panel(feed: FeedItem[] = [], agents: AgentInfo[] = []) {
     prefs, agent: (id: string) => snapshot.agents.find((a) => a.id === id), account: () => undefined,
     invalidate: () => {}, togglePanel: () => {}, isPanelOpen: () => open,
   } as unknown as UiContext;
-  const view = new FeedPanel(ctx);
+  const view = new FeedPanel(ctx, onClear ? { onClear } : {});
   view.render();
   const el = (name: string) => elements.find((e) => e.className === name)!;
   return { view, receive: (fresh: FeedItem[]) => receive(fresh), social: (e: SocialEvent) => social(e), snapshot, prefs, close: () => { open = false; },
@@ -156,5 +156,37 @@ describe('FeedPanel pausado', () => {
     expect([...meta.keys()]).toEqual([...retainedIds.slice(1), 'sem-evento']);
     expect(p.list.children).toHaveLength(50);
     expect(p.list.children[0].firstElementChild!.children[1].dataset.sig).toContain('1|f|main|');
+  });
+});
+
+// LifeOS (ADR-0008): «Limpiar» vacía la vista del panel; quien lo usa decide qué recordar (el store de LifeOS).
+describe('FeedPanel limpiar (LifeOS)', () => {
+  const clearBtn = () => elements.find((e) => e.className.includes('ui-feed__clear'));
+
+  it('sin onClear no hay botón', () => {
+    panel([item('a', agent('x'))], [agent('x')]);
+    expect(clearBtn()).toBeUndefined();
+  });
+
+  it('el botón vacía la lista y lo pendiente, y avisa a quien lo usa', () => {
+    const a = agent('x');
+    const onClear = vi.fn();
+    const p = panel([item('a', a), item('b', a)], [a], onClear);
+    p.view.render();
+    expect(p.list.children).toHaveLength(2);
+    const btn = clearBtn()!;
+    expect((btn as unknown as { disabled: boolean }).disabled).toBe(false);
+    p.scroller.scrollTop = 0;
+    p.scroller.fire('scroll');
+    p.receive([item('c', a)]);
+    btn.fire('click');
+    p.view.render();
+    expect(onClear).toHaveBeenCalledOnce();
+    expect(p.list.children).toHaveLength(0);
+    expect(p.pill.hidden).toBe(true);
+    expect((btn as unknown as { disabled: boolean }).disabled).toBe(true);
+    p.receive([item('d', a)]);
+    p.view.render();
+    expect(p.list.children.map((e) => e.dataset.key)).toEqual(['d']);
   });
 });

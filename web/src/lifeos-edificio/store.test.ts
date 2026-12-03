@@ -114,3 +114,51 @@ describe("todayOrNull (hallazgo 1)", () => {
     expect(store.agent("jefe")?.status).toBe("waiting");
   });
 });
+
+describe("limpiar la actividad (solo la vista; ADR-0008)", () => {
+  function memoria() {
+    const datos = new Map<string, string>();
+    return { getItem: (k: string) => datos.get(k) ?? null, setItem: (k: string, v: string) => void datos.set(k, v) };
+  }
+  const viejo = entry("2026-11-21T14:00:00-05:00", "publicar_plan");
+  const nuevo = entry("2026-11-21T14:30:00-05:00", "registrar_checkin");
+
+  it("vacía la actividad y desde entonces solo muestra y avisa de lo posterior", async () => {
+    let history = [viejo];
+    const almacen = memoria();
+    const store = new LifeosStore({ load: async () => data(history), now: () => T0, almacen });
+    await store.refresh();
+    expect(store.feed).toHaveLength(1);
+
+    store.limpiarActividad();
+    expect(store.feed).toEqual([]);
+    await store.refresh();
+    expect(store.feed).toEqual([]); // el historial sigue trayendo el evento, pero ya se limpió
+
+    const avisos: string[] = [];
+    store.on("notice", (n) => avisos.push(n.text));
+    history = [viejo, nuevo];
+    await store.refresh();
+    expect(store.feed.map((f) => f.activity.text)).toEqual(["registrar checkin"]);
+    expect(avisos).toEqual(["Jefe: registrar checkin"]);
+  });
+
+  it("la limpieza se recuerda al recargar la página (otro store, mismo navegador)", async () => {
+    const almacen = memoria();
+    const primero = new LifeosStore({ load: async () => data([viejo]), now: () => T0, almacen });
+    await primero.refresh();
+    primero.limpiarActividad();
+
+    const segundo = new LifeosStore({ load: async () => data([viejo, nuevo]), now: () => T0, almacen });
+    await segundo.refresh();
+    expect(segundo.feed.map((f) => f.activity.text)).toEqual(["registrar checkin"]);
+  });
+
+  it("sin almacenamiento la limpieza dura mientras la página siga abierta", async () => {
+    const store = new LifeosStore({ load: async () => data([viejo]), now: () => T0 });
+    await store.refresh();
+    store.limpiarActividad();
+    await store.refresh();
+    expect(store.feed).toEqual([]);
+  });
+});

@@ -1,5 +1,6 @@
 // Montaje de la interfaz con un mundo falso (el canvas real se prueba en la E2E del edificio).
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { HistoryEntry } from "../api/types";
 import type { Selection, WorldApi } from "../habblaud/world/api";
 import { installFakeApi, ok } from "../test/fakeApi";
 import { montarInterfaz } from "./interfaz";
@@ -65,6 +66,36 @@ describe("montarInterfaz", () => {
     expect(ventanas.ayuda.isOpen).toBe(true);
     window.dispatchEvent(new KeyboardEvent("keydown", { key: "]" }));
     expect(root.classList.contains("has-feed")).toBe(false);
+    root.remove();
+  });
+
+  it("«Limpiar» vacía la actividad del panel y del store, sin tocar el historial", async () => {
+    installFakeApi({});
+    const root = document.createElement("div");
+    document.body.append(root);
+    const history: HistoryEntry[] = [{ ts: "2026-11-21T14:00:00-05:00", actor: "jefe", action: "publicar_plan", target: "Semanal/2026-W47.md", result: "ok", reason: null, completed: true }];
+    const store = new LifeosStore({
+      load: async () => ({
+        today: null,
+        agents: { month: "2026-11", agents: [], plan_owner: "jefe", forbidden_write: [], restricted_read: [], usage_malformed: 0, imported: [] },
+        proposals: [],
+        upcoming: [],
+        history,
+      }),
+    });
+    montarInterfaz(root, store, mundoFalso().world);
+    await store.refresh();
+    const filas = () => root.querySelectorAll("#ui-feed .ui-feed__item").length;
+    await vi.waitFor(() => expect(filas()).toBe(1));
+    const limpiar = root.querySelector<HTMLButtonElement>("#ui-feed .ui-feed__clear");
+    expect(limpiar?.textContent).toBe("Limpiar");
+
+    limpiar?.click();
+    expect(filas()).toBe(0);
+    expect(store.feed).toEqual([]);
+    await store.refresh(); // el historial sigue trayendo el evento: ya no vuelve a la actividad
+    await vi.waitFor(() => expect(limpiar?.disabled).toBe(true));
+    expect(filas()).toBe(0);
     root.remove();
   });
 });

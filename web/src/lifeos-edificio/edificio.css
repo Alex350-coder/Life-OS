@@ -875,3 +875,8 @@ body.lo-edificio {
     font-size: 0;
   }
 }
+
+/* --- actividad: botón «Limpiar» del panel (solo con el panel abierto) ---------------------------- */
+.ui-root:not(.has-feed) .ui-feed__clear {
+  display: none;
+}

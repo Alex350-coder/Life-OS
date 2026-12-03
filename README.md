@@ -110,6 +110,9 @@ uv run lifeos-web                            # escucha solo en 127.0.0.1:8765 (L
     - **Estado:** los permisos conectados.
   - *Agentes:* permisos efectivos, uso del mes, importar, probar, ejecutar, ciclo de vida y exportar especialistas.
   - Panel lateral de salas y agentes, actividad desde el historial y avisos de lo nuevo.
+  - **Limpiar la actividad:** el botón «Limpiar» del panel de actividad lo vacía y desde entonces solo muestra lo nuevo.
+    - Solo cambia la vista: el log de auditoría no se toca (ADR-0008) y la ventana **Historial** lo sigue mostrando todo.
+    - Se recuerda en ese navegador (`localStorage`, clave `lifeos:actividad:limpiada`). Para volver a ver todo en el panel, borra esa clave.
   - Cada una de las rutas de la API tiene un botón o una ventana: lo comprueban `tests/web/test_edificio_rutas.py` y `web/src/lifeos-edificio/inventario.test.ts`.
 - **IA.** Las casillas de IA usan las mismas opciones `--ia` de la CLI y necesitan `NVIDIA_API_KEY`. Admiten 6 peticiones por minuto.
 - **Seguridad (SEC-11).**
