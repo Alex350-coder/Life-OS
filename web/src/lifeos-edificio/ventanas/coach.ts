@@ -1,12 +1,15 @@
 // Oficina del Coach (F11-T08): el día de hoy, el check-in y el cierre con vista previa. El cierre solo se
 // aplica al confirmar, y «Confirmar» se habilita después de ver la vista previa de esas mismas respuestas.
+// En Hoy, una casilla por tarea del día la completa al instante (ADR-0025); el cierre ya no la pregunta.
 import { ApiError } from "../../api/client";
-import type { Briefing, ClosingAnswer, ClosingPreview } from "../../api/types";
+import type { Briefing, ClosingAnswer, ClosingPreview, Task } from "../../api/types";
 import { h } from "../../habblaud/ui/dom";
 import { acciones } from "../acciones";
 import { etiqueta, fila, lineas, paginar, pestanas } from "../componentes";
-import { bloquear, campo, casilla, entrada, opcion, pintar, seccion, selector, texto, Ventana } from "../ventana";
+import { bloquear, campo, casilla, entrada, errorText, opcion, pintar, seccion, selector, texto, Ventana } from "../ventana";
 import { dia, TONO_BLOQUE } from "./formato";
+import { casillaTarea, tareasDelDia } from "./hoy-tareas";
+import { hoyLocal } from "./mes";
 
 const ESTADOS = [
   ["nota", "Solo una nota"],
@@ -87,6 +90,10 @@ function cabecera(b: Briefing): HTMLElement[] {
 export function crearCoach(refrescar: () => void): Ventana {
   const titulo = h("div", { class: "lo-result" });
   const hoy = h("div", { class: "lo-result" });
+  const delDia = h("div", { class: "lo-result" });
+  let tareas: Task[] = [];
+  let diaDeHoy: string = hoyLocal();
+  let plan = new Set<string>();
   const estado = selector(ESTADOS, "nota");
   const tarea = selector([["", "(ninguna)"]]);
   const mensaje = texto(2, "Cómo vas (opcional)");
@@ -96,9 +103,48 @@ export function crearCoach(refrescar: () => void): Ventana {
   const cierre = h("div", { class: "lo-result" });
   const previa = h("div", { class: "lo-result" });
   let filas: Respuesta[] = [];
+  let todas: Respuesta[] = []; // las del plan de hoy, también las ya hechas
   let vista: string | null = null; // respuestas de la última vista previa (JSON)
 
-  const win: Ventana = new Ventana("coach", "Oficina del Coach", { rutas: ["hoy"], onOpen: () => void cargar() });
+  const win: Ventana = new Ventana("coach", "Oficina del Coach", { rutas: ["hoy", "tareas"], onOpen: () => void cargar() });
+
+  /** Completa o reabre; devuelve false si el servidor lo rechazó (el error queda a la vista). */
+  async function cambiar(t: Task, marcada: boolean): Promise<boolean> {
+    try {
+      const nueva = marcada ? await acciones.completar(t.id ?? "") : await acciones.reabrir(t.id ?? "");
+      tareas = tareas.map((x) => (x.id === nueva.id ? nueva : x));
+      win.aviso(marcada ? `«${t.title}» completada.` : `«${t.title}» vuelve a estar pendiente.`, "ok");
+      pintarTareas();
+      pintarCierre();
+      refrescar();
+      return true;
+    } catch (err) {
+      win.aviso(errorText(err), "error");
+      return false;
+    }
+  }
+
+  function pintarTareas(): void {
+    const lista = tareasDelDia(tareas, diaDeHoy, plan);
+    const hechas = lista.filter((t) => t.status === "completada").length;
+    pintar(
+      delDia,
+      seccion(
+        lista.length === 0 ? "Tareas de hoy" : `Tareas de hoy (${hechas} de ${lista.length} hechas)`,
+        lista.length === 0 ? h("p", { class: "lo-empty", text: "Nada planificado ni con vencimiento hoy." }) : h("div", { class: "lo-hechas" }, ...lista.map((t) => casillaTarea(t, cambiar))),
+      ),
+    );
+  }
+
+  async function cargarTareas(): Promise<void> {
+    try {
+      tareas = await acciones.tareas({});
+      pintarTareas();
+      pintarCierre();
+    } catch (err) {
+      pintar(delDia, h("p", { class: "lo-muted", text: `No se pudieron leer las tareas: ${errorText(err)}` }));
+    }
+  }
 
   const confirmar = win.boton("Confirmar cierre", "cierre", async () => {
     const r = await acciones.cierre(respuestas(filas));
@@ -140,12 +186,22 @@ export function crearCoach(refrescar: () => void): Ventana {
     pintar(titulo, h("div", { class: "lo-lead" }, h("span", { class: "lo-lead__text", text: "Sin plan para hoy" }), etiqueta({ texto: "sin plan", tono: "alerta" })));
     pintar(hoy, h("p", { class: "lo-empty", text: "Pide al Jefe que proponga la semana y apruébala." }));
     pintar(tarea, opcion("", "(ninguna)"));
-    filas = [];
+    todas = [];
+    diaDeHoy = hoyLocal();
+    plan = new Set();
     pintarCierre();
   }
 
+  /** El cierre solo pregunta por lo que sigue pendiente; lo marcado con la casilla ya está hecho. */
   function pintarCierre(): void {
-    pintar(cierre, paginar(filas, formulario, { porPagina: 2, contenedor: "div", vacio: "Hoy no hay tareas en el plan." }));
+    const hecho = new Set(tareas.filter((t) => t.status === "completada").map((t) => t.id));
+    filas = todas.filter((f) => !hecho.has(f.tarea));
+    const ya = todas.filter((f) => hecho.has(f.tarea)).map((f) => f.titulo);
+    pintar(
+      cierre,
+      paginar(filas, formulario, { porPagina: 2, contenedor: "div", vacio: ya.length > 0 ? "Todo lo del plan de hoy ya está hecho." : "Hoy no hay tareas en el plan." }),
+      ya.length === 0 ? null : h("p", { class: "lo-muted", text: `Ya hechas con la casilla: ${ya.join(", ")}` }),
+    );
     tabs.contador("cierre", filas.length);
     invalidarPrevia();
   }
@@ -157,9 +213,11 @@ export function crearCoach(refrescar: () => void): Ventana {
       paginar(b.blocks, (x) => fila({ titulo: x.title, detalle: x.span, etiquetas: [{ texto: x.kind, tono: TONO_BLOQUE[x.kind] }] }), { vacio: "Sin bloques." }),
       b.adjustments.length === 0 ? null : seccion("Ajustes para el Jefe", paginar(b.adjustments, (a) => fila({ titulo: a.text, detalle: a.at }), { porPagina: 3 })),
     );
-    const tareas = tareasDeHoy(b);
-    pintar(tarea, opcion("", "(ninguna)"), ...tareas.map(([id, nombre]) => opcion(id, nombre)));
-    filas = tareas.map(([id, nombre]) => {
+    const deHoy = tareasDeHoy(b);
+    diaDeHoy = b.day;
+    plan = new Set(deHoy.map(([id]) => id));
+    pintar(tarea, opcion("", "(ninguna)"), ...deHoy.map(([id, nombre]) => opcion(id, nombre)));
+    todas = deHoy.map(([id, nombre]) => {
       const r: Respuesta = { tarea: id, titulo: nombre, tipo: selector(RESPUESTAS), avance: entrada("p. ej. 50"), restante: entrada("p. ej. 1h30m") };
       for (const el of [r.tipo, r.avance, r.restante]) el.addEventListener("input", invalidarPrevia);
       return r;
@@ -175,11 +233,12 @@ export function crearCoach(refrescar: () => void): Ventana {
         if (err instanceof ApiError && err.status === 409) pintarSinPlan();
         else throw err;
       }
+      await cargarTareas();
     });
   }
 
   const tabs = pestanas("coach", [
-    { id: "hoy", label: "Hoy", panel: [hoy] },
+    { id: "hoy", label: "Hoy", panel: [delDia, hoy] },
     {
       id: "checkin",
       label: "Check-in",

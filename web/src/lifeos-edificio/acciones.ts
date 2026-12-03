@@ -13,6 +13,7 @@ import type {
   ClosingAnswer,
   ClosingPreview,
   ClosingResult,
+  Constancy,
   Exported,
   History,
   ImportedAgent,
@@ -81,6 +82,10 @@ export const RUTA = {
   disponibilidad: "GET /api/calendario/disponibilidad",
   limpiezaPrevia: "POST /api/calendario/limpieza/vista-previa",
   limpiar: "POST /api/calendario/limpieza",
+  completar: "POST /api/tareas/{task_id}/completar",
+  reabrir: "POST /api/tareas/{task_id}/reabrir",
+  constancia: "GET /api/constancia",
+  gimnasio: "POST /api/gimnasio",
 } as const;
 
 export type RutaId = keyof typeof RUTA;
@@ -115,4 +120,8 @@ export const acciones = {
   disponibilidad: (semana: string): Promise<CalendarAvailability> => get<CalendarAvailability>("/api/calendario/disponibilidad", { semana: semana.trim() }),
   limpiezaPrevia: (semana: string): Promise<CalendarClear> => post<CalendarClear>("/api/calendario/limpieza/vista-previa", { semana: week(semana) }),
   limpiar: (semana: string): Promise<CalendarClear> => post<CalendarClear>("/api/calendario/limpieza", { semana: week(semana) }),
+  completar: (id: string): Promise<Task> => post<Task>(`/api/tareas/${encodeURIComponent(id)}/completar`, {}),
+  reabrir: (id: string): Promise<Task> => post<Task>(`/api/tareas/${encodeURIComponent(id)}/reabrir`, {}),
+  constancia: (dias: number): Promise<Constancy> => get<Constancy>("/api/constancia", { dias }),
+  gimnasio: (fue: boolean, dia: string | null = null): Promise<{ day: string; gym: boolean }> => post("/api/gimnasio", dia === null ? { fue } : { fue, dia }),
 } as const;

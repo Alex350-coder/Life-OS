@@ -880,3 +880,40 @@ body.lo-edificio {
 .ui-root:not(.has-feed) .ui-feed__clear {
   display: none;
 }
+
+/* --- tareas de hoy: casillas para completar (ventanas/hoy-tareas.ts, ADR-0025) ------------------- */
+.lo-hechas {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.lo-hecha {
+  display: flex;
+  flex-wrap: wrap;
+  padding: 3px 8px;
+  border: 1px solid var(--ui-line);
+  border-radius: var(--radius-sm);
+  color: var(--ui-text);
+}
+
+.lo-hecha__titulo {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 12.5px;
+}
+
+.lo-hecha__meta {
+  font-size: 11px;
+  color: var(--ui-muted);
+}
+
+.lo-hecha--si .lo-hecha__titulo {
+  color: var(--ui-muted);
+  text-decoration: line-through;
+}
+
+.lo-hecha input[type="checkbox"]:disabled {
+  opacity: 0.5;
+  cursor: progress;
+}

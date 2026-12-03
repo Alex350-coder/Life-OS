@@ -17,7 +17,7 @@ function boton(w: Ventana, texto: string): HTMLButtonElement {
 
 const estado = (w: Ventana) => w.el.querySelector(".lo-status")?.textContent ?? "";
 
-const PREVIA: ClosingPreview = { day: "2026-11-02", path: "Diario/2026-11-02.md", changes: [], unanswered: [], missed: [], closed: false };
+const PREVIA: ClosingPreview = { day: "2026-11-02", path: "Diario/2026-11-02.md", changes: [], unanswered: [], missed: [], closed: false, done: [] };
 
 describe("oficina del Coach", () => {
   it("«Confirmar cierre» solo se habilita después de la vista previa", async () => {
@@ -104,7 +104,7 @@ describe("avisos", () => {
 describe("tu espacio", () => {
   it("la captura se envía, se limpia el campo y el texto de la bóveda nunca se interpreta como HTML", async () => {
     const calls = installFakeApi({
-      "GET /api/tareas/proximas": ok([{ id: "t-cccccc", title: XSS, status: "propuesta", area: "universidad", effort: "30m", progress: null, priority: "media", due: "2026-11-05", scheduled: null, path: "x.md", archived: false }]),
+      "GET /api/tareas/proximas": ok([{ id: "t-cccccc", title: XSS, status: "propuesta", area: "universidad", effort: "30m", progress: null, priority: "media", due: "2026-11-05", scheduled: null, completed: null, path: "x.md", archived: false }]),
       "POST /api/capturas": { status: 201, body: { ok: true, data: { path: "00-Inbox/idea.md" } } },
     });
     const w = crearTareas(() => undefined);
