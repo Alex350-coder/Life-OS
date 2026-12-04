@@ -8,6 +8,17 @@ Sistema personal de planificación que funciona en local sobre una bóveda de no
 
 V2: la interfaz web es el edificio de Habblaud adaptado a LifeOS (ADR-0022, ADR-0023). La V1 con la vista clásica en React queda en la etiqueta `v1-clasica`.
 
+## Qué puedes hacer
+- **Planificar la semana** con el Jefe: proponer, aprobar y replanificar, con límites de carga verificados en código.
+- **Acompañar el día** con el Coach: el plan de hoy, check-ins y el cierre con vista previa.
+- **Completar tareas al instante** con las casillas de Hoy. Cada tarea completada guarda su fecha `✅` (ADR-0025).
+- **Ver tu constancia** en dos gráficos tipo GitHub: los días que completaste tareas y los que fuiste al gimnasio (ver [Constancia](#constancia-tareas-completadas-y-gimnasio-adr-0025)).
+- **Ver el calendario del mes** con los bloques del plan y lo que vence. Al hacer clic en un día ves su detalle.
+- **Google Calendar:** disponibilidad, publicación del plan aprobado y limpieza de una semana desde la web, con vista previa (ADR-0017, ADR-0024).
+- **Especialistas** (Universidad, Proyectos, Carrera y Hobbies) que solo proponen. Nada cambia hasta que aceptas.
+- **Actividad e historial:** lo último que pasó, con un botón «Limpiar» que vacía el panel sin borrar la auditoría.
+- **Telegram, rituales programados, respaldo cifrado e indicadores**, desde la CLI y el servicio local.
+
 Repositorio de código de Life OS. La documentación de planificación (plan, reglas, ADR, specs, fases) vive en la carpeta padre `../` y no se copia aquí (ADR-0005).
 
 ## Requisitos
@@ -272,6 +283,17 @@ Envía un texto fijo sin datos personales y deja un registro en `logs/usage-AAAA
 - `src/lifeos/service/`: servicio `lifeos-servicio` (bucle, bot de Telegram; presentación, Fase 6). Rituales en `application/rituals.py`, `domain/rituals.py` y `domain/quiet.py`; adaptadores `telegram.py`, `whisper.py`, `json_state.py` y `process_lock.py`.
 - Fase 8: `domain/agent_lifecycle.py`, `areas.py`, `goals.py`, `area_proposals.py` y `specialist_heuristic.py`; `application/agent_registry.py`, `specialists.py` y `proposal_review.py`; `adapters/agent_store.py`; `cli/agents.py` (`lifeos-agentes`); `web/agents_routes.py` y `web/src/lifeos-edificio/ventanas/agentes.ts`.
 - Fase 9: `application/indicators.py` e `indicator_report.py`; `cli/indicators.py` (`lifeos-indicadores`); `web/indicators_routes.py` y `web/src/lifeos-edificio/ventanas/consultas.ts`.
+- Calendario (ADR-0024): `CalendarPublisher.clear_preview` y `clear` en `application/calendar_publication.py`; la orden `limpiar` de `cli/calendar.py`; las rutas de limpieza en `web/calendar_routes.py`.
+- Constancia (ADR-0025):
+  - fecha `✅` en `domain/task_line.py` (`with_completion`);
+  - `domain/habits.py` (gimnasio en `## Hábitos`);
+  - `application/task_completion.py`, `gym.py`, `constancy.py` y `owner_audit.py`;
+  - `web/constancy_routes.py`.
+- Ventanas del edificio:
+  - `ventanas/calendario.ts` con `mes.ts` (mes y detalle del día);
+  - `ventanas/constancia.ts` con `rejilla.ts` (gráficos tipo GitHub);
+  - `ventanas/hoy-tareas.ts` (casillas de Hoy);
+  - `actividad.ts` (limpiar la actividad; el botón está en `habblaud/ui/feed.ts`, anotado en `habblaud/ORIGEN.md`).
 - `web/`: frontend en TypeScript sin framework (Vite); `web/dist/` lo sirve el backend y no se versiona.
   - `web/src/habblaud/`: código portado de Habblaud (MIT). No conoce la API de LifeOS.
   - `web/src/lifeos-edificio/`: lo propio de LifeOS: adaptador de datos, store, acciones, barra, ventanas y estilos.
