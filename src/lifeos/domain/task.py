@@ -148,6 +148,7 @@ class Task:
     priority: Priority = Priority.MEDIA
     due: date | None = None
     scheduled: date | None = None
+    completed: date | None = None  # fecha ✅ de Obsidian Tasks (ADR-0025)
     recurrence: str | None = None
     state: ExplicitState | None = None
     inferred: bool = False

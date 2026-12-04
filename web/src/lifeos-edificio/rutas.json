@@ -27,5 +27,9 @@
   "GET /api/calendario",
   "GET /api/calendario/disponibilidad",
   "POST /api/calendario/limpieza/vista-previa",
-  "POST /api/calendario/limpieza"
+  "POST /api/calendario/limpieza",
+  "POST /api/tareas/{task_id}/completar",
+  "POST /api/tareas/{task_id}/reabrir",
+  "GET /api/constancia",
+  "POST /api/gimnasio"
 ]

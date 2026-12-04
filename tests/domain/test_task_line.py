@@ -20,6 +20,7 @@ from lifeos.domain.task_line import (
     TaskLine,
     parse_task_line,
     with_checkbox,
+    with_completion,
     with_field,
     with_id,
 )
@@ -432,3 +433,39 @@ def test_with_field_does_not_mutate_original() -> None:
 
     assert original.task.priority is Priority.ALTA
     assert original.render() == SPEC_EXAMPLE
+
+
+# --- Fecha de completado ✅ (ADR-0025) -----------------------------------------------------
+
+
+def test_completion_date_is_read() -> None:
+    task = _parse("- [x] Lavar ropa [id:: t-aaaaaa] ✅ 2026-11-20").task
+    assert task.completed == date(2026, 11, 20)
+    assert task.title == "Lavar ropa"
+    assert _parse("- [ ] Sin hacer").task.completed is None
+
+
+def test_completion_date_must_be_valid_and_single() -> None:
+    with pytest.raises(ValidationError):
+        _parse("- [x] Mal ✅ 2026-02-30")
+    with pytest.raises(ValidationError, match="duplicado"):
+        _parse("- [x] Doble ✅ 2026-11-01 ✅ 2026-11-02")
+
+
+def test_with_completion_adds_replaces_and_removes_only_the_date() -> None:
+    line = _parse("- [x] Informe [id:: t-aaaaaa] [area:: universidad] 📅 2026-11-04")
+    done = with_completion(line, date(2026, 11, 3))
+    assert (
+        done.raw == "- [x] Informe [id:: t-aaaaaa] [area:: universidad] 📅 2026-11-04 ✅ 2026-11-03"
+    )
+    assert done.task.completed == date(2026, 11, 3)
+    again = with_completion(done, date(2026, 11, 5))
+    assert again.raw.endswith("📅 2026-11-04 ✅ 2026-11-05")
+    reopened = with_completion(again, None)
+    assert reopened.raw == line.raw
+    assert with_completion(line, None) == line
+
+
+def test_with_completion_keeps_text_after_the_date() -> None:
+    line = _parse("- [x] Lavar ✅ 2026-10-03 ❌ 2026-10-04")
+    assert with_completion(line, None).raw == "- [x] Lavar ❌ 2026-10-04"

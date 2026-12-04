@@ -11,7 +11,7 @@ afterEach(() => vi.unstubAllGlobals());
 const CSS = readFileSync(resolve(process.cwd(), "src/lifeos-edificio/edificio.css"), "utf-8");
 
 // Datos de prueba inventados, suficientes para que aparezcan listas, etiquetas y paginadores.
-const TAREA = { id: "t-a", title: "T", status: "propuesta", area: "universidad", effort: "1h", progress: null, priority: "media", due: "2026-11-05", scheduled: null, path: "x.md", archived: false };
+const TAREA = { id: "t-a", title: "T", status: "propuesta", area: "universidad", effort: "1h", progress: null, priority: "media", due: "2026-11-05", scheduled: null, completed: null, path: "x.md", archived: false };
 const ENTRADA = { ts: "2026-11-02T12:00:00+00:00", actor: "jefe", action: "publicar_plan", target: "x.md", result: "ok", reason: null, completed: true };
 const veinte = <T,>(x: T): T[] => Array.from({ length: 20 }, () => x);
 

@@ -20,13 +20,14 @@ from lifeos.domain.task import Area, Checkbox, Effort, ExplicitState, Priority, 
 DUE = chr(0x1F4C5)  # fecha límite
 SCHEDULED = chr(0x23F3)  # fecha programada
 RECURRENCE = chr(0x1F501)  # recurrencia
+DONE_DATE = chr(0x2705)  # fecha de completado (ADR-0025)
 # Fechas propias de Obsidian Tasks que se conservan pero no se interpretan:
-# completada (U+2705), creada (U+2795), inicio (U+1F6EB) y cancelada (U+274C).
-IGNORED_DATE_EMOJIS = (chr(0x2705), chr(0x2795), chr(0x1F6EB), chr(0x274C))
+# creada (U+2795), inicio (U+1F6EB) y cancelada (U+274C).
+IGNORED_DATE_EMOJIS = (chr(0x2795), chr(0x1F6EB), chr(0x274C))
 VARIATION_SELECTOR = chr(0xFE0F)
 
 _LINE_RE = re.compile(r"(?P<indent>[ \t]*)[-*+] \[(?P<mark>.)\] (?P<body>.*)")
-_DATE_EMOJIS = "".join((DUE, SCHEDULED, *IGNORED_DATE_EMOJIS))
+_DATE_EMOJIS = "".join((DUE, SCHEDULED, DONE_DATE, *IGNORED_DATE_EMOJIS))
 _TOKEN_RE = re.compile(
     rf"\[(?P<key>\w+)::(?P<value>[^\]]*)\]"
     rf"|(?P<emoji>[{_DATE_EMOJIS}]){VARIATION_SELECTOR}?\s*(?P<date>\d{{4}}-\d{{2}}-\d{{2}})"
@@ -50,6 +51,7 @@ class _TaskFields(TypedDict, total=False):
     priority: Priority
     due: date
     scheduled: date
+    completed: date
     recurrence: str | None
     state: ExplicitState
     inferred: bool
@@ -170,6 +172,8 @@ def _apply(fields: _TaskFields, key: str, value: str) -> None:
             fields["due"] = _parse_date(_DATE_FIELDS[DUE], value)
         case _ if key == SCHEDULED:
             fields["scheduled"] = _parse_date(_DATE_FIELDS[SCHEDULED], value)
+        case _ if key == DONE_DATE:
+            fields["completed"] = _parse_date("fecha de completado", value)
         case _:  # RECURRENCE
             fields["recurrence"] = value or None
 
@@ -257,3 +261,20 @@ def with_field(line: TaskLine, key: str, value: str) -> TaskLine:
             return _reparse(f"{line.raw[:start]}{field}{line.raw[end:]}")
     content_end = len(line.raw.rstrip())
     return _reparse(f"{line.raw[:content_end]} {field}{line.raw[content_end:]}")
+
+
+def with_completion(line: TaskLine, day: date | None) -> TaskLine:
+    """Pone, cambia o quita la fecha ✅ sin tocar el resto de la línea (ADR-0025)."""
+    offset, body = _body_offset(line)
+    token = next((t for t in _tokenize(body) if t.key == DONE_DATE), None)
+    if token is None:
+        if day is None:
+            return line
+        content_end = len(line.raw.rstrip())
+        return _reparse(
+            f"{line.raw[:content_end]} {DONE_DATE} {day.isoformat()}{line.raw[content_end:]}"
+        )
+    start, end = offset + token.start, offset + token.end
+    if day is None:
+        return _reparse(f"{line.raw[:start].rstrip(' ')}{line.raw[end:]}")
+    return _reparse(f"{line.raw[:start]}{DONE_DATE} {day.isoformat()}{line.raw[end:]}")

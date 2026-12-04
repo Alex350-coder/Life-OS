@@ -139,8 +139,8 @@ describe("toSnapshot: nada inventado", () => {
 
   it("las tareas son las próximas reales del área del agente", () => {
     const tasks: Task[] = [
-      { id: "t-1", title: "Entrega de BD", status: "pendiente", area: "universidad", effort: null, progress: null, priority: "alta", due: "2026-11-25", scheduled: null, path: "a", archived: false },
-      { id: "t-2", title: "Gimnasio", status: "en_curso", area: "salud", effort: null, progress: null, priority: "media", due: null, scheduled: null, path: "b", archived: false },
+      { id: "t-1", title: "Entrega de BD", status: "pendiente", area: "universidad", effort: null, progress: null, priority: "alta", due: "2026-11-25", scheduled: null, completed: null, path: "a", archived: false },
+      { id: "t-2", title: "Gimnasio", status: "en_curso", area: "salud", effort: null, progress: null, priority: "media", due: null, scheduled: null, completed: null, path: "b", archived: false },
     ];
     const d = data({ upcoming: tasks });
     d.agents.imported = [specialist("universidad", "activo")];

@@ -109,6 +109,7 @@ export interface Task {
   priority: string;
   due: string | null;
   scheduled: string | null;
+  completed: string | null; // fecha ✅ (ADR-0025)
   path: string;
   archived: boolean;
 }
@@ -130,6 +131,7 @@ export interface ClosingPreview {
   unanswered: string[];
   missed: PlanBlock[];
   closed: boolean;
+  done: string[]; // ya completadas con la casilla: no se preguntan (ADR-0025)
 }
 
 export interface ClosingResult extends ClosingPreview {
@@ -364,4 +366,17 @@ export interface CalendarClear {
   zone: string;
   events: CalendarEvent[];
   deleted?: number;
+}
+
+/** Un día de la constancia (ADR-0025): tareas distintas completadas y gimnasio (null = sin marcar). */
+export interface ConstancyDay {
+  day: string;
+  tasks: number;
+  gym: boolean | null;
+}
+
+export interface Constancy {
+  start: string;
+  end: string;
+  days: ConstancyDay[];
 }

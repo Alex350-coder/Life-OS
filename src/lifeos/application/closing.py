@@ -37,6 +37,7 @@ from lifeos.domain.ids import TaskId
 from lifeos.domain.plan import Block, BlockKind
 from lifeos.domain.plan_note import CLOSING_HEADING, PlanNoteError, daily_path, parse_daily_blocks
 from lifeos.domain.sections import section_lines
+from lifeos.domain.task import Checkbox
 from lifeos.ports.clock import Clock
 from lifeos.ports.logs import AuditLog, AuditRecord, AuditResult, LogWriteError
 from lifeos.ports.vault import NoteNotFoundError, VaultPath, VaultStore
@@ -67,6 +68,7 @@ class ClosingPreview:
     missed: tuple[Block, ...]  # bloques de las tareas "no realizadas": se proponen al Jefe
     zone: ZoneInfo
     closed: bool = False  # el día ya tiene un cierre registrado
+    done: tuple[TaskId, ...] = ()  # ya completadas con la casilla (ADR-0025): no se preguntan
 
 
 @dataclass(frozen=True, slots=True)
@@ -144,6 +146,12 @@ class DailyClosing:
             remaining_after=answer.remaining,
         )
 
+    def _already_done(self, task_id: TaskId) -> bool:
+        try:
+            return find_task(self._vault, task_id).task.checkbox is Checkbox.DONE
+        except ApplicationError:
+            return False  # la tarea ya no está: el cierre la trata como siempre
+
     def preview(self, answers: Sequence[ClosingAnswer]) -> ClosingPreview:
         check_answers(answers)
         today = self._today()
@@ -152,13 +160,14 @@ class DailyClosing:
             if answer.task_id not in planned:
                 raise ApplicationError(f"{answer.task_id} no está en el plan de hoy ({today.day})")
         answered = {answer.task_id for answer in answers}
+        done = tuple(t for t in planned if t not in answered and self._already_done(t))
         not_done = {a.task_id for a in answers if a.kind is AnswerKind.NO}
         now = self._clock.now().timestamp()
         return ClosingPreview(
             day=today.day,
             path=today.path,
             changes=tuple(self._change(answer) for answer in answers),
-            unanswered=tuple(task_id for task_id in planned if task_id not in answered),
+            unanswered=tuple(t for t in planned if t not in answered and t not in done),
             # Solo los bloques que ya empezaron: lo que aún no llegó no está perdido.
             missed=tuple(
                 b
@@ -167,6 +176,7 @@ class DailyClosing:
             ),
             zone=today.zone,
             closed=today.closed,
+            done=done,
         )
 
     # --- Aplicación -------------------------------------------------------------------------
@@ -227,11 +237,16 @@ class DailyClosing:
                     "actualizar_tarea",
                     str(answer.task_id),
                     partial(
-                        update_task, self._vault, answer.task_id, checkbox=checkbox, fields=fields
+                        update_task,
+                        self._vault,
+                        answer.task_id,
+                        checkbox=checkbox,
+                        fields=fields,
+                        done_on=preview.day,
                     ),
                     written,
                 )
-            entries = summary_entries(preview.changes, preview.unanswered, at)
+            entries = summary_entries(preview.changes, preview.unanswered, at, done=preview.done)
             self._audited(
                 correlation,
                 "cierre",

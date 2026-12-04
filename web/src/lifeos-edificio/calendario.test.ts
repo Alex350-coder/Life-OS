@@ -42,7 +42,7 @@ function semana(week: string): Week {
 }
 
 function tarea(over: Partial<Task>): Task {
-  return { id: "t-aaaaaa", title: "Entregar informe", status: "programada", area: "universidad", effort: "2h", progress: null, priority: "alta", due: "2026-11-12", scheduled: null, path: "01-Universidad/redes.md", archived: false, ...over };
+  return { id: "t-aaaaaa", title: "Entregar informe", status: "programada", area: "universidad", effort: "2h", progress: null, priority: "alta", due: "2026-11-12", scheduled: null, completed: null, path: "01-Universidad/redes.md", archived: false, ...over };
 }
 
 const TAREAS = [tarea({}), tarea({ id: "t-cccccc", title: "Ya hecha", status: "completada" })];

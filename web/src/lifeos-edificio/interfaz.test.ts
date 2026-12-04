@@ -54,7 +54,7 @@ describe("montarInterfaz", () => {
     await store.refresh();
     expect(root.querySelector(".lo-brand")?.textContent).toBe("LifeOS");
     expect(root.querySelector("#ui-sidebar")).not.toBeNull();
-    expect(root.querySelectorAll("dialog.lo-win")).toHaveLength(9);
+    expect(root.querySelectorAll("dialog.lo-win")).toHaveLength(10);
     await vi.waitFor(() => expect(root.querySelector(".ui-pill__text")?.textContent).toBe("Conectado"));
 
     seleccionar({ type: "agent", id: "jefe" });
