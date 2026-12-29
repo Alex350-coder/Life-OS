@@ -1,10 +1,14 @@
 // @vitest-environment node
 import { FURNITURE, type FurnitureKind } from "../../habblaud/art/api";
 import type { BufSprite } from "../../habblaud/art/core/sprite";
-import { renderFurniture } from "../../habblaud/art/furniture/index";
+import contrato from "./contrato.json";
 import { dibujarMueble } from "./index";
 
 const TIPOS = Object.keys(FURNITURE) as FurnitureKind[];
+
+/** Medidas y zonas del arte original de Habblaud (commit faa1a), tomadas antes de retirarlo: el mundo cuenta con ellas. */
+interface Medidas { ancho: number; arriba: number; abajo: number; frente: boolean; zonas: string[] }
+const CONTRATO: Readonly<Record<string, Medidas>> = contrato;
 
 interface Caso { kind: FurnitureKind; variante: string | undefined; estado: number; semilla: number }
 
@@ -19,6 +23,11 @@ const CASOS: Caso[] = TIPOS.flatMap((kind) => {
 });
 
 const nombre = (c: Caso) => `${c.kind}/${c.variante ?? "-"}/${c.estado}/${c.semilla}`;
+function medidas(c: Caso): Medidas {
+  const m = CONTRATO[c.variante === undefined ? c.kind : `${c.kind}/${c.variante}`];
+  if (m === undefined) throw new Error(`sin contrato: ${nombre(c)}`);
+  return m;
+}
 const relativos = (s: BufSprite) => Object.fromEntries(Object.entries(s.rects ?? {}).map(([k, r]) => [k, [r.w, r.h]]));
 
 describe("muebles de la estación", () => {
@@ -33,9 +42,9 @@ describe("muebles de la estación", () => {
   it("conserva las zonas dinámicas y la capa delantera del contrato", () => {
     for (const c of CASOS) {
       const nuevo = dibujarMueble(c.kind, c.variante, c.estado, c.semilla);
-      const actual = renderFurniture(c.kind, c.variante, c.estado, c.semilla);
-      expect(Object.keys(nuevo.base.rects ?? {}).sort(), nombre(c)).toEqual(Object.keys(actual.base.rects ?? {}).sort());
-      expect(nuevo.front !== undefined, nombre(c)).toBe(actual.front !== undefined);
+      const { zonas, frente } = medidas(c);
+      expect(Object.keys(nuevo.base.rects ?? {}).sort().join(","), nombre(c)).toBe(zonas[c.semilla] ?? zonas[0]);
+      expect(nuevo.front !== undefined, nombre(c)).toBe(frente);
     }
   });
 
@@ -52,14 +61,14 @@ describe("muebles de la estación", () => {
     for (let s = 0; s < 6; s++) expect(relativos(dibujarMueble("desk", "white", 0, s).base)["screen"]).toEqual([14, 9]);
   });
 
-  it("no invade más espacio que el mueble actual", () => {
+  it("no invade más espacio que el mueble original", () => {
     // Margen de 5 px: el mundo ordena y tapa según estas medidas.
     for (const c of CASOS) {
       const n = dibujarMueble(c.kind, c.variante, c.estado, c.semilla).base;
-      const a = renderFurniture(c.kind, c.variante, c.estado, c.semilla).base;
-      expect(n.buf.h - n.ay, `${nombre(c)} por debajo`).toBeLessThanOrEqual(a.buf.h - a.ay + 5);
-      expect(n.ay, `${nombre(c)} por arriba`).toBeLessThanOrEqual(a.ay + 5);
-      expect(n.buf.w - a.buf.w, `${nombre(c)} de ancho`).toBeLessThanOrEqual(8);
+      const m = medidas(c);
+      expect(n.buf.h - n.ay, `${nombre(c)} por debajo`).toBeLessThanOrEqual(m.abajo + 5);
+      expect(n.ay, `${nombre(c)} por arriba`).toBeLessThanOrEqual(m.arriba + 5);
+      expect(n.buf.w, `${nombre(c)} de ancho`).toBeLessThanOrEqual(m.ancho + 8);
     }
   });
 

@@ -10,8 +10,6 @@ export default defineConfig({
     sourcemap: false,
     // Nada incrustado como data: (la CSP solo admite fuentes e imágenes del propio origen).
     assetsInlineLimit: 0,
-    // arte.html: muestra del arte nuevo, con datos inventados, hasta que el propietario lo apruebe (ADR-0026).
-    rollupOptions: { input: ["index.html", "arte.html"] },
   },
   test: {
     environment: "jsdom",
@@ -21,7 +19,7 @@ export default defineConfig({
     coverage: {
       provider: "v8",
       include: ["src/**/*.ts"],
-      exclude: ["src/**/*.test.ts", "src/test/**", "src/lifeos-edificio/main.ts", "src/lifeos-arte/muestra/main.ts"],
+      exclude: ["src/**/*.test.ts", "src/test/**", "src/lifeos-edificio/main.ts"],
       thresholds: { lines: 80, functions: 80, branches: 75, statements: 80 },
     },
   },

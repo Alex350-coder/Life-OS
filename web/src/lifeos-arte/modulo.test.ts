@@ -1,6 +1,4 @@
 // El módulo completo contra un lienzo falso (jsdom no dibuja): qué se pide al lienzo y qué se guarda en caché.
-import { currentArt, setCurrentArt } from "../habblaud/art/active";
-import * as habblaud from "../habblaud/art/index";
 import { arteLifeos } from "./index";
 
 interface Llamada { fn: string; args: unknown[] }
@@ -22,18 +20,17 @@ beforeEach(() => {
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation((() => contexto().ctx) as never);
 });
 afterEach(() => {
-  setCurrentArt(null);
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
 
 describe("arte activo", () => {
-  it("por defecto es el de Habblaud y se puede cambiar y volver", () => {
-    expect(currentArt().roomTheme).toBe(habblaud.roomTheme);
+  it("avisa si nadie lo eligió, y después es el elegido", async () => {
+    vi.resetModules();
+    const { currentArt, setCurrentArt } = await import("../habblaud/art/active");
+    expect(() => currentArt()).toThrow("setCurrentArt");
     setCurrentArt(arteLifeos);
     expect(currentArt()).toBe(arteLifeos);
-    setCurrentArt(null);
-    expect(currentArt().roomTheme).toBe(habblaud.roomTheme);
   });
 });
 
@@ -92,8 +89,7 @@ describe("arteLifeos", () => {
     expect([c.width, c.height]).toEqual([40, 40]);
     expect(arteLifeos.avatarCanvas(5, { scale: 2 })).toBe(c);
     expect(arteLifeos.iconSprite("alert").canvas.width).toBeGreaterThan(5);
-    expect(arteLifeos.propSprite?.("tree", 1)).not.toBeNull();
-    expect(arteLifeos.propSprite?.("paving", 1)).toBeNull();
-    expect(arteLifeos.carSprite?.(1, true)).not.toBe(arteLifeos.carSprite?.(1, false));
+    expect(arteLifeos.propSprite("tree", 1).canvas.width).toBeGreaterThan(20);
+    expect(arteLifeos.carSprite(1, true)).not.toBe(arteLifeos.carSprite(1, false));
   });
 });

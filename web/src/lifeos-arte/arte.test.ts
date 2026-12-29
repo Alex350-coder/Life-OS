@@ -49,8 +49,7 @@ describe("temas, iconos y exterior", () => {
 
   it("dibuja todo el exterior salvo el pavimento, que es del mundo", () => {
     expect([...TIPOS_DE_EXTERIOR].sort()).toEqual(["bench", "bush", "flowers", "hedge", "lamp", "parasol", "pine", "rock", "totem", "tree"]);
-    for (const k of TIPOS_DE_EXTERIOR) for (let s = 0; s < 7; s++) expect(objetoExterior(k, s)?.buf.countOpaque() ?? 0, k).toBeGreaterThan(20);
-    expect(objetoExterior("paving", 0)).toBeNull();
+    for (const k of TIPOS_DE_EXTERIOR) for (let s = 0; s < 7; s++) expect(objetoExterior(k, s).buf.countOpaque(), k).toBeGreaterThan(20);
   });
 
   it("los vehículos miran a los dos lados", () => {

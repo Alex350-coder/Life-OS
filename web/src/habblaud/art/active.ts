@@ -1,15 +1,15 @@
 // Origen: LifeOS (nuevo). Ver ORIGEN.md.
-// El arte con el que dibujan el mundo, los avatares y la barra lateral (ADR-0026). Sin elegir nada, es el de Habblaud.
-import * as original from './index';
+// El arte con el que dibujan el mundo, los avatares y la barra lateral (ADR-0026). El motor no trae ninguno: lo
+// elige quien lo monta, antes de crear el mundo y los avatares.
 import type { ArtModule } from './api';
 
-let active: ArtModule = original;
+let active: ArtModule | null = null;
 
 export function currentArt(): ArtModule {
+  if (active === null) throw new Error('Falta el arte: llama a setCurrentArt() antes de montar el mundo.');
   return active;
 }
 
-/** Cambia el arte; hay que llamarlo antes de crear el mundo y los avatares. `null` vuelve al de Habblaud. */
-export function setCurrentArt(art: ArtModule | null): void {
-  active = art ?? original;
+export function setCurrentArt(art: ArtModule): void {
+  active = art;
 }

@@ -132,9 +132,6 @@ export const arteLifeos: ArtModule = {
   roomTheme: temaDeSala,
   iconSprite: (name) => sueltos.get(`i|${name}`, () => toSprite(dibujarIcono(name))),
   avatarCanvas: avatar,
-  propSprite: (kind, seed) => {
-    const s = objetoExterior(kind, seed);
-    return s === null ? null : sueltos.get(`p|${kind}|${seed % 7}`, () => toSprite(s));
-  },
+  propSprite: (kind, seed) => sueltos.get(`p|${kind}|${seed % 7}`, () => toSprite(objetoExterior(kind, seed))),
   carSprite: (variant, flip) => sueltos.get(`c|${variant % 6}|${flip}`, () => toSprite(vehiculo(variant, flip))),
 };

@@ -100,10 +100,19 @@ describe("dibujo de los robots", () => {
     expect(new Set([cara("sit"), cara("sleep"), cara("laugh"), cara("raise_hand")]).size).toBe(4);
   });
 
-  it("viste los disfraces de temporada", () => {
-    const sin = huella(dibujarRobot({ appearance: base, dir: "down", pose: "stand", frame: 0 }).buf);
-    for (const costume of ["santa", "witch", "pumpkin", "vampire"] as const) {
-      expect(huella(dibujarRobot({ appearance: base, dir: "down", pose: "stand", frame: 0, costume }).buf), costume).not.toBe(sin);
+  it("viste los disfraces de temporada en todas las poses y direcciones, sin mover el ancla", () => {
+    for (const pose of POSES) {
+      for (const dir of DIRS) {
+        for (let frame = 0; frame < POSE_FRAMES[pose]; frame++) {
+          const req = { appearance: base, dir, pose, frame };
+          const sin = huella(dibujarRobot(req).buf);
+          for (const costume of ["santa", "witch", "pumpkin", "vampire"] as const) {
+            const s = dibujarRobot({ ...req, costume });
+            expect(huella(s.buf) === sin, `${costume}/${pose}/${dir}/${frame}`).toBe(false);
+            expect([s.ax, s.ay]).toEqual([CHAR_AX, CHAR_AY]);
+          }
+        }
+      }
     }
   });
 });

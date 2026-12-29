@@ -1,4 +1,5 @@
 // Exterior de la estación (puro): vegetación en módulos, farolas, mobiliario y vehículos. Mismos anclajes que Habblaud.
+import type { ExteriorKind } from "../habblaud/art/api";
 import { ramp, shade, type Ramp } from "../habblaud/art/core/color";
 import { PixelBuf } from "../habblaud/art/core/pixbuf";
 import type { BufSprite } from "../habblaud/art/core/sprite";
@@ -156,16 +157,15 @@ function totem(): BufSprite {
   return terminar(b, 7, 32, 6);
 }
 
-const OBJETOS: Readonly<Record<string, (seed: number) => BufSprite>> = {
+const OBJETOS: Readonly<Record<ExteriorKind, (seed: number) => BufSprite>> = {
   tree: arbol, pine: pino, bush: arbusto, flowers: jardinera, hedge: seto, lamp: farola, bench: banco, rock: roca,
   parasol: sombrilla, totem,
 };
 
-export const TIPOS_DE_EXTERIOR = Object.keys(OBJETOS);
+export const TIPOS_DE_EXTERIOR = Object.keys(OBJETOS) as ExteriorKind[];
 
-/** null para los tipos que dibuja el propio mundo (el pavimento). */
-export function objetoExterior(kind: string, seed: number): BufSprite | null {
-  return OBJETOS[kind]?.(seed % 7) ?? null;
+export function objetoExterior(kind: ExteriorKind, seed: number): BufSprite {
+  return OBJETOS[kind](seed % 7);
 }
 
 const VEHICULOS = ["#e0685f", "#4d8fd6", "#e6ebf1", "#f0b93f", "#36b3a8", "#5f6c86"] as const;

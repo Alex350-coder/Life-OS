@@ -20,7 +20,7 @@ import { daylightModeOf, parseHourParam } from './daylight';
 import { RoomFxRenderer } from './github-fx';
 import { Lighting } from './lighting';
 import { Particles } from './particles';
-import { carSprite, propSprite, shadowSprite } from './props';
+import { shadowSprite } from './props';
 import { countBadge, fallbackIcon } from './shell-sprites';
 import { decorateElevator, drawSeasonalLights, drawSeasonalWindow, seasonalCostume, seasonalFurniture } from './seasonal';
 import { buildAreaVis, furnitureSprites, opaqueBounds, paintShell, toWallVis, WALL_MARGIN, wallItemOrigin, wallSprites, type AreaVis, type FurnVis, type WallVis } from './scene';
@@ -1111,7 +1111,7 @@ export class Renderer {
       this.ctx.globalAlpha = 1;
       return;
     }
-    const s = this.art.propSprite?.(prop.kind, prop.seed) ?? propSprite(prop);
+    const s = this.art.propSprite(prop.kind, prop.seed);
     if (alpha < 1) this.ctx.globalAlpha = alpha;
     this.ctx.drawImage(s.canvas, Math.round(prop.x - s.ax), Math.round(prop.y - s.ay));
     this.ctx.globalAlpha = 1;
@@ -1136,7 +1136,7 @@ export class Renderer {
   }
 
   private drawCar(car: Car): void {
-    const s = (this.art.carSprite ?? carSprite)(car.variant, car.dir < 0);
+    const s = this.art.carSprite(car.variant, car.dir < 0);
     this.ctx.drawImage(s.canvas, Math.round(car.x - s.ax), Math.round(car.y - s.ay));
   }
 

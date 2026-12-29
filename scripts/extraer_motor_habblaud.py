@@ -46,6 +46,22 @@ ROOTS = [
         ]
     ),
     "shared/i18n.ts",
+    # Lo que usa web/src/lifeos-arte/ (el mundo ya no importa el arte: lo recibe por art/active.ts).
+    *(
+        f"client/src/art/{name}.ts"
+        for name in [
+            "index",
+            "icons",
+            "dynamic",
+            "seasonal",
+            "character/appearance",
+            "character/render",
+            "furniture/index",
+            "furniture/kit",
+            "surfaces/floor",
+            "surfaces/walls",
+        ]
+    ),
 ]
 ASSETS = ["client/src/ui/styles.css"]
 # Módulos que no se siguen. Quien los importa recibe un parche (PATCHES) o un archivo nuevo.
@@ -70,9 +86,52 @@ INNER_RE = re.compile(r"([\w.]+)\.innerHTML = ([^;\n]+);")
 # Pruebas de Habblaud que no aplican tras la adaptación (con el motivo, también en ORIGEN.md).
 SKIPPED_TESTS = {
     "shared/world/floor-labels.test.ts": "exige los 4 idiomas de Habblaud World; LifeOS solo porta el español",
+    "client/src/art/art.test.ts": "prueba los dibujos retirados; los sustituyen las pruebas de `lifeos-arte`",
 }
 # Pruebas que necesitan el DOM real (jsdom) porque ahora usan setSvg (DOMParser).
 JSDOM_TESTS = {"client/src/ui/feed.test.ts": "jsdom"}
+# Archivos de Habblaud que LifeOS edita a mano: se conservan y ORIGEN.md dice qué cambia.
+HAND_EDITED = {
+    "client/src/ui/feed.ts": "LifeOS: método `clear()` y botón «Limpiar» opcional (`onClear`) que vacía solo la vista",
+    "client/src/ui/feed.test.ts": "LifeOS: pruebas del botón «Limpiar»",
+}
+# Dibujos de Habblaud que sustituye web/src/lifeos-arte/ (ADR-0026): declaraciones que se quitan.
+DROPPED = {
+    "client/src/art/character/render.ts": """
+        drawCrossedArms hairPalette stampTpl drawHead drawFacialHair drawHair drawAccessory
+        drawArm sleeveLength drawLegs drawLegsSide drawTorso drawLanyard renderCharacter
+    """,
+    "client/src/art/dynamic.ts": """
+        drawClock
+    """,
+    "client/src/art/furniture/kit.ts": """
+        M ACCENTS SCREEN_BG SCREEN_GLOW woodGrain glass SURFACE_SHADOW SURFACE_SHADOW_LIGHT
+        DeskItemTone mug papers keyboard mouse monitorFront monitorBack pencilCup smallSucculent
+        photoFrame book foliage bigLeaf leafBlade pot
+    """,
+    "client/src/art/furniture/index.ts": """
+        build renderFurniture
+    """,
+    "client/src/art/surfaces/floor.ts": """
+        rnd01 noise floorChunk paintTile rgba WOOD_TONES WOOD paintWood LEVELS CONCRETE
+        CONCRETE_EDGE CONCRETE_SEAM CONCRETE_SPECK paintConcrete MARBLE MARBLE_VEIN MARBLE_SEAM
+        paintMarble WALK_TONES WALK paintSidewalk
+    """,
+    "client/src/art/surfaces/walls.ts": """
+        speckle capColor wallFaceTile southWallTile
+    """,
+    "client/src/art/index.ts": """
+        charCache furnCache tileCache floorCache iconCache avatarCache rugCache appearanceKeys
+        keyOf appearanceFromSeed characterSprite avatarCanvas furnitureSprites iconSprite
+        roomTheme tileHash drawFloor drawRug styleKey drawWallFace drawWallTop drawSouthWall
+        CHARACTER_SHEET _contract
+    """,
+    "client/src/world/render/props.ts": """
+        Painter canopy treeSprite pineSprite bushSprite flowersSprite
+        hedgeSprite lampSprite benchSprite rockSprite parasolSprite totemSprite propSprite
+        CAR_COLORS carSprite
+    """,
+}
 IMPORT_RE = re.compile(r"""((?:from|import)\s*\(?\s*)(['"])(\.{1,2}/[^'"]+)\2""")
 COPIED = "copiado (solo cabecera de origen e importaciones relativas)"
 
@@ -126,6 +185,52 @@ def cut_between(start: str, end: str) -> Callable[[str], str]:
     return apply
 
 
+DECLARATION = r"(?:export )?(?:async )?(?:function|const|let|interface|type|class) {name}\b"
+
+
+def drop_declaration(text: str, name: str) -> str:
+    """Quita una declaración de primer nivel con el comentario pegado encima."""
+    lines = text.split("\n")
+    pattern = re.compile(DECLARATION.format(name=re.escape(name)))
+    starts = [i for i, line in enumerate(lines) if pattern.match(line)]
+    if len(starts) != 1:
+        raise SystemExit(f"declaración no encontrada o repetida: {name} ({len(starts)})")
+    start = end = starts[0]
+    # Una línea completa, o hasta el cierre en la columna 0 (el original va formateado así).
+    if not re.search(r"[;}]$", lines[end]):
+        end += 1
+        while not re.match(r"[}\])](?!.*\{$)|.*;$", lines[end]) or (
+            lines[end].startswith(" ") and lines[start].endswith(("{", "[", "("))
+        ):
+            end += 1
+    while start > 0 and re.match(r"\s*(//|/\*|\*)", lines[start - 1]):
+        start -= 1
+    if end + 1 < len(lines) and lines[end + 1] == "":
+        end += 1
+    return "\n".join(lines[:start] + lines[end + 1 :])
+
+
+NAMED_IMPORT_RE = re.compile(r"^import (type )?\{([^}]*)\} from ([^;\n]+);\n", re.MULTILINE)
+
+
+def prune_imports(text: str) -> str:
+    """Deja en cada import con llaves solo los nombres que el archivo sigue usando."""
+    rest = re.sub(r"//[^\n]*|/\*.*?\*/", "", NAMED_IMPORT_RE.sub("", text), flags=re.DOTALL)
+
+    def repl(match: re.Match[str]) -> str:
+        names = [n.strip() for n in match.group(2).split(",") if n.strip()]
+        used = [n for n in names if re.search(rf"\b{re.escape(n.split()[-1])}\b", rest)]
+        if not used:
+            return ""
+        return f"import {match.group(1) or ''}{{ {', '.join(used)} }} from {match.group(3)};\n"
+
+    text = NAMED_IMPORT_RE.sub(repl, text)
+    for line, name in re.findall(r"^(import \* as (\w+) from [^;\n]+;\n)", text, re.MULTILINE):
+        if not re.search(rf"\b{name}\.", text):
+            text = text.replace(line, "")
+    return text
+
+
 def assets_types(text: str) -> str:
     # Solo los tipos: loadWorldAssets pedía /assets/manifest.json (red y PNG que no se copian).
     return text[: text.index("interface ManifestFile")].rstrip() + "\n"
@@ -177,12 +282,15 @@ PATCHES: dict[str, list[tuple[Callable[[str], str], str]]] = {
             replace_once(
                 "scale?: number; parts?: AppearanceParts }): HTMLCanvasElement;\n}",
                 "scale?: number; parts?: AppearanceParts }): HTMLCanvasElement;\n"
-                "  /** (LifeOS, opcional) Objeto del exterior; null o ausente = el de world/render/props.ts. */\n"
-                "  propSprite?(kind: string, seed: number): Sprite | null;\n"
-                "  /** (LifeOS, opcional) Vehículo de la calle; ausente = el de world/render/props.ts. */\n"
-                "  carSprite?(variant: number, flip: boolean): Sprite;\n}",
+                "  /** (LifeOS) Objeto del exterior; el pavimento lo dibuja el mundo con `drawFloor`. */\n"
+                "  propSprite(kind: ExteriorKind, seed: number): Sprite;\n"
+                "  /** (LifeOS) Vehículo de la calle. */\n"
+                "  carSprite(variant: number, flip: boolean): Sprite;\n}\n\n"
+                "/** (LifeOS) Objetos sueltos del exterior. */\n"
+                "export type ExteriorKind =\n"
+                "  | 'tree' | 'pine' | 'bush' | 'flowers' | 'lamp' | 'bench' | 'rock' | 'hedge' | 'parasol' | 'totem';",
             ),
-            "`propSprite` y `carSprite` opcionales (ADR-0026)",
+            "`propSprite` y `carSprite` para el exterior (ADR-0026)",
         ),
     ],
     "client/src/art/character/render.ts": [
@@ -202,6 +310,19 @@ PATCHES: dict[str, list[tuple[Callable[[str], str], str]]] = {
             ]
         ),
         (
+            replace_once(
+                "import { HAIR, HEAD_BASE, TEXTURED, type HeadView, type Tpl } from './hair';\n", ""
+            ),
+            "",
+        ),
+        (
+            replace_once(
+                "\nexport interface Rig {",
+                "\ntype HeadView = 'down' | 'up' | 'side';\n\nexport interface Rig {",
+            ),
+            "",
+        ),
+        (
             lambda text: text,
             "exporta el esqueleto de las poses y los objetos en la mano (ADR-0026)",
         ),
@@ -213,9 +334,18 @@ PATCHES: dict[str, list[tuple[Callable[[str], str], str]]] = {
                 "function toCanvas(",
                 "function toSprite(",
                 "class Cache<T> {",
-                "function tileHash(",
                 "function solidSegments(",
                 "function drawTiled(",
+            ]
+        ),
+        *(
+            (replace_once(line + "\n", ""), "")
+            for line in [
+                "export * from './api';",
+                "export { hash32 };",
+                "export { drawBoard, drawClock, drawScreen, drawWindowView, footballLance };",
+                "export { editorConflict, editorOptions, fitToOptions, type EditorOptions } from './character/appearance';",
+                "void _contract;",
             ]
         ),
         (lambda text: text, "exporta las utilidades de lienzo y caché (ADR-0026)"),
@@ -223,15 +353,22 @@ PATCHES: dict[str, list[tuple[Callable[[str], str], str]]] = {
     "client/src/world/render/renderer.ts": [
         (
             replace_once(
-                "    const s = propSprite(prop);",
-                "    const s = this.art.propSprite?.(prop.kind, prop.seed) ?? propSprite(prop);",
+                "import { carSprite, propSprite, shadowSprite } from './props';",
+                "import { shadowSprite } from './props';",
             ),
-            "exterior y vehículos del arte activo, si los tiene (ADR-0026)",
+            "",
+        ),
+        (
+            replace_once(
+                "    const s = propSprite(prop);",
+                "    const s = this.art.propSprite(prop.kind, prop.seed);",
+            ),
+            "exterior y vehículos del arte activo (ADR-0026)",
         ),
         (
             replace_once(
                 "    const s = carSprite(car.variant, car.dir < 0);",
-                "    const s = (this.art.carSprite ?? carSprite)(car.variant, car.dir < 0);",
+                "    const s = this.art.carSprite(car.variant, car.dir < 0);",
             ),
             "",
         ),
@@ -263,6 +400,21 @@ PATCHES: dict[str, list[tuple[Callable[[str], str], str]]] = {
                 "import type { SnapshotSource as OfficeStore } from '../world/source';",
             ),
             "el contexto usa `SnapshotSource` (lo implementa el store de LifeOS)",
+        ),
+    ],
+    "client/src/art/seasonal.test.ts": [
+        (
+            cut_between("  it('mantém a aparência original", "  it('mantém decorações"),
+            "sin la prueba de disfraces del personaje retirado (está en `lifeos-arte`)",
+        ),
+        (
+            replace_once(
+                "import { appearanceFromSeed } from './character/appearance';\n"
+                "import { POSE_FRAMES, renderCharacter } from './character/render';\n"
+                "import type { Dir, Pose } from './api';\n",
+                "",
+            ),
+            "",
         ),
     ],
     "client/src/ui/toasts.ts": [
@@ -326,6 +478,10 @@ def patched(rel: str, text: str) -> str:
         text = apply(text)
     if rel in SVG_FILES:
         text = svg_patch(rel, text)
+    if rel in DROPPED:
+        for name in DROPPED[rel].split():
+            text = drop_declaration(text, name)
+        text = prune_imports(text)
     return text
 
 
@@ -346,8 +502,12 @@ def status(rel: str) -> str:
     notes = [note for _, note in PATCHES.get(rel, []) if note]
     if rel in SVG_FILES:
         notes.append("SVG con `setSvg` (ui/svg.ts) en lugar de `innerHTML`")
+    if rel in DROPPED:
+        notes.append("sin los dibujos que sustituye `lifeos-arte` (ADR-0026)")
     if rel.endswith(".test.ts"):
         notes.append("prueba: declara el entorno node de Vitest, como en Habblaud")
+    if rel in HAND_EDITED:
+        notes.append(HAND_EDITED[rel])
     return "modificado: " + "; ".join(notes) if notes else COPIED
 
 
@@ -417,10 +577,12 @@ def build(src: Path) -> tuple[dict[str, str], list[str]]:
 
 def main(src: Path, dst: Path) -> None:
     outputs, rows = build(src)
-    keep = {p: (dst / p).read_bytes() for p in NEW_FILES if (dst / p).exists()}
-    missing = sorted(NEW_FILES - keep.keys())
+    edited = {destination(rel) for rel in HAND_EDITED}
+    own = NEW_FILES | edited
+    keep = {p: (dst / p).read_bytes() for p in own if (dst / p).exists()}
+    missing = sorted(own - keep.keys())
     if missing and dst.exists() and any(dst.iterdir()):
-        raise SystemExit(f"faltan archivos nuevos de LifeOS en el destino: {missing}")
+        raise SystemExit(f"faltan archivos de LifeOS en el destino: {missing}")
     # Se vacía la carpeta (no se borra): en Windows, una terminal abierta dentro la bloquearía.
     dst.mkdir(parents=True, exist_ok=True)
     for child in dst.iterdir():
@@ -435,7 +597,8 @@ def main(src: Path, dst: Path) -> None:
     for rel, data in sorted(keep.items()):
         (dst / rel).parent.mkdir(parents=True, exist_ok=True)
         (dst / rel).write_bytes(data)
-        rows.append(f"| `{rel}` | — | nuevo (LifeOS) |")
+        if rel in NEW_FILES:
+            rows.append(f"| `{rel}` | — | nuevo (LifeOS) |")
     (dst / "ORIGEN.md").write_text(ORIGIN_INTRO + "\n".join(rows) + "\n", encoding="utf-8")
     print(f"{len(rows)} archivos")
 
