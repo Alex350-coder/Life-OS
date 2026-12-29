@@ -2,7 +2,7 @@
 // Barra lateral: busca, filtro por conta e a lista de salas -> agentes -> subagentes.
 import { setSvg } from './svg';
 import type { AccountInfo, AgentInfo } from '../shared/types';
-import { roomTheme } from '../art';
+import { currentArt } from '../art/active';
 import type { UiComponent, UiContext } from './context';
 import { moveAgent, orderAgents } from './agentorder';
 import { moveRoom, orderRooms } from './roomorder';
@@ -224,7 +224,7 @@ export class Sidebar implements UiComponent {
       this.ctx.renameRoom(g.room.id, { x: r.left + 12, y: r.bottom + 4 });
     });
     try {
-      setStyleVar(head, '--room', roomTheme(g.room.seed).accent);
+      setStyleVar(head, '--room', currentArt().roomTheme(g.room.seed).accent);
     } catch {
       // Sem tema: mantém a cor padrão do CSS.
     }

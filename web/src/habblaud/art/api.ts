@@ -375,4 +375,8 @@ export interface ArtModule {
   footballLance?(t: number, seed: number): { lance: number; progress: number; right: boolean; period: number; goalAt: number };
   /** Avatar (cabeça + ombros) ampliado para a UI. `parts`: peças do personagem editado (ver AgentInfo.parts). */
   avatarCanvas(seed: number, opts?: { look?: 'f' | 'm'; sub?: boolean; scale?: number; parts?: AppearanceParts }): HTMLCanvasElement;
+  /** (LifeOS, opcional) Objeto del exterior; null o ausente = el de world/render/props.ts. */
+  propSprite?(kind: string, seed: number): Sprite | null;
+  /** (LifeOS, opcional) Vehículo de la calle; ausente = el de world/render/props.ts. */
+  carSprite?(variant: number, flip: boolean): Sprite;
 }

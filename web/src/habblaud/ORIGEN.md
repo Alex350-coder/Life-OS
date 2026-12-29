@@ -23,10 +23,10 @@ Regenerar, desde `project/`:
 
 | Archivo | Original en Habblaud | Estado |
 |---|---|---|
-| `art/api.ts` | `client/src/art/api.ts` | copiado (solo cabecera de origen e importaciones relativas) |
+| `art/api.ts` | `client/src/art/api.ts` | modificado: `propSprite` y `carSprite` opcionales (ADR-0026) |
 | `art/character/appearance.ts` | `client/src/art/character/appearance.ts` | copiado (solo cabecera de origen e importaciones relativas) |
 | `art/character/hair.ts` | `client/src/art/character/hair.ts` | copiado (solo cabecera de origen e importaciones relativas) |
-| `art/character/render.ts` | `client/src/art/character/render.ts` | copiado (solo cabecera de origen e importaciones relativas) |
+| `art/character/render.ts` | `client/src/art/character/render.ts` | modificado: exporta el esqueleto de las poses y los objetos en la mano (ADR-0026) |
 | `art/core/color.ts` | `client/src/art/core/color.ts` | copiado (solo cabecera de origen e importaciones relativas) |
 | `art/core/pixbuf.ts` | `client/src/art/core/pixbuf.ts` | copiado (solo cabecera de origen e importaciones relativas) |
 | `art/core/sprite.ts` | `client/src/art/core/sprite.ts` | copiado (solo cabecera de origen e importaciones relativas) |
@@ -37,7 +37,7 @@ Regenerar, desde `project/`:
 | `art/furniture/office.ts` | `client/src/art/furniture/office.ts` | copiado (solo cabecera de origen e importaciones relativas) |
 | `art/furniture/wall.ts` | `client/src/art/furniture/wall.ts` | copiado (solo cabecera de origen e importaciones relativas) |
 | `art/icons.ts` | `client/src/art/icons.ts` | copiado (solo cabecera de origen e importaciones relativas) |
-| `art/index.ts` | `client/src/art/index.ts` | copiado (solo cabecera de origen e importaciones relativas) |
+| `art/index.ts` | `client/src/art/index.ts` | modificado: exporta las utilidades de lienzo y caché (ADR-0026) |
 | `art/seasonal.ts` | `client/src/art/seasonal.ts` | copiado (solo cabecera de origen e importaciones relativas) |
 | `art/surfaces/floor.ts` | `client/src/art/surfaces/floor.ts` | copiado (solo cabecera de origen e importaciones relativas) |
 | `art/surfaces/rug.ts` | `client/src/art/surfaces/rug.ts` | copiado (solo cabecera de origen e importaciones relativas) |
@@ -45,7 +45,7 @@ Regenerar, desde `project/`:
 | `art/theme.ts` | `client/src/art/theme.ts` | copiado (solo cabecera de origen e importaciones relativas) |
 | `audio/scheduler.ts` | `client/src/audio/scheduler.ts` | copiado (solo cabecera de origen e importaciones relativas) |
 | `ui/agentorder.ts` | `client/src/ui/agentorder.ts` | copiado (solo cabecera de origen e importaciones relativas) |
-| `ui/avatar.ts` | `client/src/ui/avatar.ts` | copiado (solo cabecera de origen e importaciones relativas) |
+| `ui/avatar.ts` | `client/src/ui/avatar.ts` | modificado: avatares del arte activo (ADR-0026) |
 | `ui/context.ts` | `client/src/ui/context.ts` | modificado: el contexto usa `SnapshotSource` (lo implementa el store de LifeOS) |
 | `ui/dom.ts` | `client/src/ui/dom.ts` | modificado: SVG con `setSvg` (ui/svg.ts) en lugar de `innerHTML` |
 | `ui/feed.ts` | `client/src/ui/feed.ts` | modificado: SVG con `setSvg` (ui/svg.ts) en lugar de `innerHTML`; LifeOS: método `clear()` y botón «Limpiar» opcional (`onClear`) que vacía solo la vista |
@@ -59,7 +59,7 @@ Regenerar, desde `project/`:
 | `ui/provider.ts` | `client/src/ui/provider.ts` | copiado (solo cabecera de origen e importaciones relativas) |
 | `ui/roomorder.ts` | `client/src/ui/roomorder.ts` | copiado (solo cabecera de origen e importaciones relativas) |
 | `ui/rows.ts` | `client/src/ui/rows.ts` | copiado (solo cabecera de origen e importaciones relativas) |
-| `ui/sidebar.ts` | `client/src/ui/sidebar.ts` | modificado: SVG con `setSvg` (ui/svg.ts) en lugar de `innerHTML` |
+| `ui/sidebar.ts` | `client/src/ui/sidebar.ts` | modificado: color de sala del arte activo (ADR-0026); SVG con `setSvg` (ui/svg.ts) en lugar de `innerHTML` |
 | `ui/toasts.ts` | `client/src/ui/toasts.ts` | modificado: sin permisos; sin el botón «Responder» de permisos de Claude Code |
 | `ui/viewport.ts` | `client/src/ui/viewport.ts` | copiado (solo cabecera de origen e importaciones relativas) |
 | `ui/widgets.ts` | `client/src/ui/widgets.ts` | modificado: SVG con `setSvg` (ui/svg.ts) en lugar de `innerHTML` |
@@ -68,7 +68,7 @@ Regenerar, desde `project/`:
 | `world/camera.ts` | `client/src/world/camera.ts` | copiado (solo cabecera de origen e importaciones relativas) |
 | `world/constants.ts` | `client/src/world/constants.ts` | copiado (solo cabecera de origen e importaciones relativas) |
 | `world/debug.ts` | `client/src/world/debug.ts` | copiado (solo cabecera de origen e importaciones relativas) |
-| `world/index.ts` | `client/src/world/index.ts` | modificado: el mundo lee de `SnapshotSource` (LifeOS) en lugar del store SSE de Habblaud; sin cargar assets PNG por red |
+| `world/index.ts` | `client/src/world/index.ts` | modificado: el mundo lee de `SnapshotSource` (LifeOS) en lugar del store SSE de Habblaud; sin cargar assets PNG por red; el mundo dibuja con el arte activo (`art/active.ts`, ADR-0026) |
 | `world/input.ts` | `client/src/world/input.ts` | copiado (solo cabecera de origen e importaciones relativas) |
 | `world/layout/builder.ts` | `client/src/world/layout/builder.ts` | copiado (solo cabecera de origen e importaciones relativas) |
 | `world/layout/building.ts` | `client/src/world/layout/building.ts` | copiado (solo cabecera de origen e importaciones relativas) |
@@ -88,7 +88,7 @@ Regenerar, desde `project/`:
 | `world/render/overlay.ts` | `client/src/world/render/overlay.ts` | copiado (solo cabecera de origen e importaciones relativas) |
 | `world/render/particles.ts` | `client/src/world/render/particles.ts` | copiado (solo cabecera de origen e importaciones relativas) |
 | `world/render/props.ts` | `client/src/world/render/props.ts` | copiado (solo cabecera de origen e importaciones relativas) |
-| `world/render/renderer.ts` | `client/src/world/render/renderer.ts` | copiado (solo cabecera de origen e importaciones relativas) |
+| `world/render/renderer.ts` | `client/src/world/render/renderer.ts` | modificado: exterior y vehículos del arte activo, si los tiene (ADR-0026) |
 | `world/render/scene.ts` | `client/src/world/render/scene.ts` | copiado (solo cabecera de origen e importaciones relativas) |
 | `world/render/seasonal.ts` | `client/src/world/render/seasonal.ts` | copiado (solo cabecera de origen e importaciones relativas) |
 | `world/render/shell-sprites.ts` | `client/src/world/render/shell-sprites.ts` | copiado (solo cabecera de origen e importaciones relativas) |
@@ -153,3 +153,4 @@ Regenerar, desde `project/`:
 | `ui/svg.test.ts` | — | nuevo (LifeOS) |
 | `ui/svg.ts` | — | nuevo (LifeOS) |
 | `world/source.ts` | — | nuevo (LifeOS) |
+| `art/active.ts` | — | nuevo (LifeOS) |

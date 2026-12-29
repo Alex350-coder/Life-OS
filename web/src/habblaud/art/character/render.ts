@@ -41,7 +41,7 @@ export function isSeated(pose: Pose, seated?: boolean): boolean {
 
 // ---------------------------------------------------------------- paleta
 
-interface CharPal {
+export interface CharPal {
   skin: Ramp;
   hair: Ramp;
   top: Ramp;
@@ -60,7 +60,7 @@ interface CharPal {
 
 const palCache = new Map<Appearance, CharPal>();
 
-function paletteOf(a: Appearance): CharPal {
+export function paletteOf(a: Appearance): CharPal {
   let p = palCache.get(a);
   if (p) return p;
   const skin = ramp(a.skin, 0.07);
@@ -90,12 +90,12 @@ function paletteOf(a: Appearance): CharPal {
 
 type Pt = readonly [number, number];
 
-interface Arm {
+export interface Arm {
   /** Caminho do pincel 2x2: ombro -> ... -> mão (coordenadas em pé, sem deslocamento). */
   pts: readonly Pt[];
 }
 
-interface Rig {
+export interface Rig {
   view: HeadView;
   seated: boolean;
   /** Deslocamento vertical do tronco/braços/cabeça (sentado, respiração, quique). */
@@ -144,7 +144,7 @@ function arm(...pts: Pt[]): Arm {
 
 const TWO_HANDED: ReadonlySet<HeldItem> = new Set<HeldItem>(['box', 'laptop', 'papers', 'book']);
 
-function makeRig(req: CharacterFrameRequest, view: HeadView): Rig {
+export function makeRig(req: CharacterFrameRequest, view: HeadView): Rig {
   const pose = req.pose;
   const n = POSE_FRAMES[pose];
   const f = ((Math.floor(req.frame) % n) + n) % n;
@@ -588,7 +588,7 @@ function drawCrossedArms(dc: Dc, sleeveCol: Ramp, sleeve: number, fingersUp: boo
 // ---------------------------------------------------------------- desenho
 
 /** Contexto de desenho: buffer + paleta + rig. */
-interface Dc {
+export interface Dc {
   b: PixelBuf;
   a: Appearance;
   p: CharPal;
@@ -1245,7 +1245,7 @@ function drawLanyard(dc: Dc): void {
 const MUG: readonly string[] = ['wwwo', 'cccw', 'rrrh', 'wwwh', 'www.'];
 const CUP: readonly string[] = ['bbb', 'www', 'www', '.w.'];
 
-function drawItem(dc: Dc, x: number, y: number): void {
+export function drawItem(dc: Dc, x: number, y: number): void {
   const { b, r } = dc;
   const it = r.held;
   const side = r.view === 'side';
@@ -1427,7 +1427,7 @@ function pixelKey(b: PixelBuf, x: number, y: number): number {
  * aro claro e listras verticais vermelho/branco que afinam para baixo. Luz do alto-esquerda.
  */
 const POPCORN: readonly string[] = ['.pk.p.', 'kpypkK', 'aAAAAa', 'lwrwrW', 'lwrwrW', 'lwrwrW', '.wrwr.'];
-const POPCORN_PAL: Palette = {
+export const POPCORN_PAL: Palette = {
   p: '#fff9e6', // pipoca (luz)
   k: '#f3e3b8', // pipoca (sombra)
   K: '#e2cc92',
@@ -1441,7 +1441,7 @@ const POPCORN_PAL: Palette = {
 };
 
 /** Posição do item em relação à mão (mão = último ponto do braço B, em coordenadas desenhadas). */
-function itemPos(dc: Dc): Pt | null {
+export function itemPos(dc: Dc): Pt | null {
   const { r } = dc;
   const it = r.held;
   if (it === 'none') return null;
@@ -1485,7 +1485,7 @@ function itemPos(dc: Dc): Pt | null {
 // ---------------------------------------------------------------- composição
 
 /** Usa o mesmo rig da cabeça para acompanhar quique, cochilo e poses sentadas. */
-function drawCostume(dc: Dc, costume: CharacterFrameRequest['costume']): void {
+export function drawCostume(dc: Dc, costume: CharacterFrameRequest['costume']): void {
   if (!costume) return;
   const { b, r } = dc;
   const x = HX + r.lean;

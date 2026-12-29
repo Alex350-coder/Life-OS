@@ -41,7 +41,7 @@ export { editorConflict, editorOptions, fitToOptions, type EditorOptions } from 
 
 // ------------------------------------------------------------------ canvas e cache
 
-function toCanvas(buf: PixelBuf): HTMLCanvasElement {
+export function toCanvas(buf: PixelBuf): HTMLCanvasElement {
   const c = document.createElement('canvas');
   c.width = Math.max(1, buf.w);
   c.height = Math.max(1, buf.h);
@@ -50,12 +50,12 @@ function toCanvas(buf: PixelBuf): HTMLCanvasElement {
   return c;
 }
 
-function toSprite(s: BufSprite): Sprite {
+export function toSprite(s: BufSprite): Sprite {
   return { canvas: toCanvas(s.buf), ax: s.ax, ay: s.ay, rects: s.rects };
 }
 
 /** Cache com limite simples (descarta tudo ao estourar — evita crescer sem fim em sessões longas). */
-class Cache<T> {
+export class Cache<T> {
   private map = new Map<string, T>();
   constructor(private readonly limit: number) {}
   get(key: string, make: () => T): T {
@@ -154,7 +154,7 @@ export function roomTheme(seed: number): RoomTheme {
 
 // ------------------------------------------------------------------ pisos, tapetes e paredes
 
-function tileHash(seed: number, tx: number, ty: number): number {
+export function tileHash(seed: number, tx: number, ty: number): number {
   let h = Math.imul(tx | 0, 0x9e3779b1) ^ Math.imul(ty | 0, 0x85ebca77) ^ Math.imul(seed | 0, 0xc2b2ae3d);
   h ^= h >>> 15;
   h = Math.imul(h, 0x2c1b3c6d);
@@ -205,7 +205,7 @@ function styleKey(s: WallStyle): string {
 }
 
 /** Trechos [x0, x1) da parede que não estão em passagens. */
-function solidSegments(x: number, w: number, doorways: readonly Doorway[] | undefined): [number, number][] {
+export function solidSegments(x: number, w: number, doorways: readonly Doorway[] | undefined): [number, number][] {
   let segs: [number, number][] = [[x, x + w]];
   for (const d of doorways ?? []) {
     const next: [number, number][] = [];
@@ -224,7 +224,7 @@ function solidSegments(x: number, w: number, doorways: readonly Doorway[] | unde
   return segs;
 }
 
-function drawTiled(
+export function drawTiled(
   ctx: CanvasRenderingContext2D,
   x0: number,
   x1: number,

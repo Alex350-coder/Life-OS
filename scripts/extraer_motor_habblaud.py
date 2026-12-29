@@ -56,7 +56,7 @@ CUT = {
     "shared/locales/fr": "solo español",
 }
 # Archivos escritos para LifeOS dentro de la carpeta portada: el extractor no los toca.
-NEW_FILES = {"world/source.ts", "ui/svg.ts", "ui/svg.test.ts"}
+NEW_FILES = {"world/source.ts", "ui/svg.ts", "ui/svg.test.ts", "art/active.ts"}
 # innerHTML con SVG constantes → setSvg (ui/svg.ts), con el número exacto de usos por archivo.
 SVG_FILES = {
     "client/src/ui/dom.ts": 1,
@@ -155,6 +155,105 @@ PATCHES: dict[str, list[tuple[Callable[[str], str], str]]] = {
             ),
             "",
         ),
+        (
+            replace_once(
+                "import * as artModule from '../art';",
+                "import { currentArt } from '../art/active';",
+            ),
+            "el mundo dibuja con el arte activo (`art/active.ts`, ADR-0026)",
+        ),
+        (replace_once("const art: ArtModule = artModule;\n\n", ""), ""),
+        (
+            replace_once(
+                "  let options: WorldOptions = { ...DEFAULT_WORLD_OPTIONS };\n",
+                "  const art: ArtModule = currentArt();\n"
+                "  let options: WorldOptions = { ...DEFAULT_WORLD_OPTIONS };\n",
+            ),
+            "",
+        ),
+    ],
+    "client/src/art/api.ts": [
+        (
+            replace_once(
+                "scale?: number; parts?: AppearanceParts }): HTMLCanvasElement;\n}",
+                "scale?: number; parts?: AppearanceParts }): HTMLCanvasElement;\n"
+                "  /** (LifeOS, opcional) Objeto del exterior; null o ausente = el de world/render/props.ts. */\n"
+                "  propSprite?(kind: string, seed: number): Sprite | null;\n"
+                "  /** (LifeOS, opcional) Vehículo de la calle; ausente = el de world/render/props.ts. */\n"
+                "  carSprite?(variant: number, flip: boolean): Sprite;\n}",
+            ),
+            "`propSprite` y `carSprite` opcionales (ADR-0026)",
+        ),
+    ],
+    "client/src/art/character/render.ts": [
+        *(
+            (replace_once(f"\n{decl}", f"\nexport {decl}"), "")
+            for decl in [
+                "interface Rig {",
+                "interface Arm {",
+                "interface CharPal {",
+                "interface Dc {",
+                "function paletteOf(",
+                "function makeRig(",
+                "function drawItem(",
+                "function itemPos(",
+                "function drawCostume(",
+                "const POPCORN_PAL:",
+            ]
+        ),
+        (
+            lambda text: text,
+            "exporta el esqueleto de las poses y los objetos en la mano (ADR-0026)",
+        ),
+    ],
+    "client/src/art/index.ts": [
+        *(
+            (replace_once(f"\n{decl}", f"\nexport {decl}"), "")
+            for decl in [
+                "function toCanvas(",
+                "function toSprite(",
+                "class Cache<T> {",
+                "function tileHash(",
+                "function solidSegments(",
+                "function drawTiled(",
+            ]
+        ),
+        (lambda text: text, "exporta las utilidades de lienzo y caché (ADR-0026)"),
+    ],
+    "client/src/world/render/renderer.ts": [
+        (
+            replace_once(
+                "    const s = propSprite(prop);",
+                "    const s = this.art.propSprite?.(prop.kind, prop.seed) ?? propSprite(prop);",
+            ),
+            "exterior y vehículos del arte activo, si los tiene (ADR-0026)",
+        ),
+        (
+            replace_once(
+                "    const s = carSprite(car.variant, car.dir < 0);",
+                "    const s = (this.art.carSprite ?? carSprite)(car.variant, car.dir < 0);",
+            ),
+            "",
+        ),
+    ],
+    "client/src/ui/avatar.ts": [
+        (
+            replace_once(
+                "import { avatarCanvas } from '../art';",
+                "import { currentArt } from '../art/active';",
+            ),
+            "avatares del arte activo (ADR-0026)",
+        ),
+        (replace_once("const c = avatarCanvas(", "const c = currentArt().avatarCanvas("), ""),
+    ],
+    "client/src/ui/sidebar.ts": [
+        (
+            replace_once(
+                "import { roomTheme } from '../art';", "import { currentArt } from '../art/active';"
+            ),
+            "color de sala del arte activo (ADR-0026)",
+        ),
+        (replace_once("roomTheme(g.room.seed)", "currentArt().roomTheme(g.room.seed)"), ""),
     ],
     "client/src/world/assets.ts": [(assets_types, "solo los tipos; sin `loadWorldAssets` (red)")],
     "client/src/ui/context.ts": [

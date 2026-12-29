@@ -2,7 +2,7 @@
 // Avatares dos agentes para a UI: gerados pelo módulo de arte uma única vez e reaproveitados como data URL.
 import { partsKey } from '../shared/appearance';
 import type { AgentInfo } from '../shared/types';
-import { avatarCanvas } from '../art';
+import { currentArt } from '../art/active';
 import { h } from './dom';
 
 const cache = new Map<string, { url: string; w: number; h: number }>();
@@ -13,7 +13,7 @@ function avatarData(agent: AvatarSource, scale: number): { url: string; w: numbe
   const key = `${agent.seed}|${agent.look}|${agent.kind}|${scale}|${partsKey(agent.parts)}`;
   let entry = cache.get(key);
   if (!entry) {
-    const c = avatarCanvas(agent.seed, { look: agent.look, sub: agent.kind === 'sub', scale, parts: agent.parts });
+    const c = currentArt().avatarCanvas(agent.seed, { look: agent.look, sub: agent.kind === 'sub', scale, parts: agent.parts });
     entry = { url: c.toDataURL('image/png'), w: c.width, h: c.height };
     cache.set(key, entry);
   }
