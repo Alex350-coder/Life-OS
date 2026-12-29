@@ -23,11 +23,15 @@ function almacenLocal(): Storage | null {
 }
 
 async function start(): Promise<void> {
-  const [{ createWorld }, { LifeosStore }, { montarInterfaz }] = await Promise.all([
+  const [{ createWorld }, { LifeosStore }, { montarInterfaz }, { setCurrentArt }, { arteLifeos }] = await Promise.all([
     import("../habblaud/world/index"),
     import("./store"),
     import("./interfaz"),
+    import("../habblaud/art/active"),
+    import("../lifeos-arte/index"),
   ]);
+  // Antes del mundo y de los avatares: los dos dibujan con el arte activo (ADR-0026).
+  setCurrentArt(arteLifeos);
   const canvas = document.getElementById("world");
   const root = document.getElementById("ui");
   if (!(canvas instanceof HTMLCanvasElement) || root === null) return;

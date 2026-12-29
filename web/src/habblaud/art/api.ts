@@ -375,4 +375,12 @@ export interface ArtModule {
   footballLance?(t: number, seed: number): { lance: number; progress: number; right: boolean; period: number; goalAt: number };
   /** Avatar (cabeça + ombros) ampliado para a UI. `parts`: peças do personagem editado (ver AgentInfo.parts). */
   avatarCanvas(seed: number, opts?: { look?: 'f' | 'm'; sub?: boolean; scale?: number; parts?: AppearanceParts }): HTMLCanvasElement;
+  /** (LifeOS) Objeto del exterior; el pavimento lo dibuja el mundo con `drawFloor`. */
+  propSprite(kind: ExteriorKind, seed: number): Sprite;
+  /** (LifeOS) Vehículo de la calle. */
+  carSprite(variant: number, flip: boolean): Sprite;
 }
+
+/** (LifeOS) Objetos sueltos del exterior. */
+export type ExteriorKind =
+  | 'tree' | 'pine' | 'bush' | 'flowers' | 'lamp' | 'bench' | 'rock' | 'hedge' | 'parasol' | 'totem';

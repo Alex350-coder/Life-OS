@@ -49,6 +49,30 @@ test("sin plan el edificio se puebla y el Jefe espera (hallazgo 1)", async ({ pa
   expect(problems.filter((p) => !p.includes("status of 409"))).toEqual([]);
 });
 
+test("la app usa el arte propio: el propietario es el robot amarillo (ADR-0026)", async ({ page }) => {
+  const problems = vigilar(page);
+  await page.goto("/");
+  await expect(page.locator("#ui-sidebar")).toContainText("Tu espacio");
+  // El amarillo de la carcasa (#f0b429) solo existe en el robot del propietario.
+  const amarillos = () => page.locator("#ui-sidebar .ui-avatar img").evaluateAll(async (imagenes) => {
+    const con = await Promise.all(imagenes.map(async (el) => {
+      const img = el as HTMLImageElement;
+      await img.decode();
+      const c = document.createElement("canvas");
+      c.width = img.naturalWidth;
+      c.height = img.naturalHeight;
+      const ctx = c.getContext("2d");
+      ctx?.drawImage(img, 0, 0);
+      const d = ctx?.getImageData(0, 0, c.width, c.height).data ?? [];
+      for (let i = 0; i < d.length; i += 4) if (d[i] === 0xf0 && d[i + 1] === 0xb4 && d[i + 2] === 0x29) return true;
+      return false;
+    }));
+    return con.filter(Boolean).length;
+  });
+  await expect.poll(amarillos).toBe(1);
+  expect(problems.filter((p) => !p.includes("status of 409"))).toEqual([]);
+});
+
 test("la oficina del Jefe propone y aprueba la semana; queda aprobada en la bóveda", async ({ page }) => {
   await page.goto("/");
   const jefe = await abrir(page, "jefe", "jefe");

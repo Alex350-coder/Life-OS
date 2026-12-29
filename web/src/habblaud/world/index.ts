@@ -1,7 +1,7 @@
 // Origen: Habblaud (MIT), commit faa1a, client/src/world/index.ts. Ver LICENSE-habblaud.txt y ORIGEN.md.
 // Mundo do escritório: liga a simulação (sim/), o desenho (render/), a câmera e a entrada,
 // e implementa o contrato WorldApi consumido pela UI.
-import * as artModule from '../art';
+import { currentArt } from '../art/active';
 import { TILE, type ArtModule } from '../art/api';
 import type { SnapshotSource as OfficeStore } from './source';
 import { DEFAULT_WORLD_OPTIONS, seasonalThemeFor, type Selection, type SocialEvent, type SoundCue, type WorldApi, type WorldOptions, type WorldPlayback } from './api';
@@ -22,8 +22,6 @@ import { SoundCues } from './sound-cues';
 
 export * from './api';
 export type { WorldDebug } from './debug';
-
-const art: ArtModule = artModule;
 
 /** O que a cena Visita usa do mundo dela (createWorld com `visit: true`). */
 export interface VisitWorld {
@@ -52,6 +50,7 @@ export interface CreateWorldOptions {
 }
 
 export function createWorld(canvas: HTMLCanvasElement, store: OfficeStore, o: CreateWorldOptions = {}): WorldApi & { debug: WorldDebug; visit: VisitWorld } {
+  const art: ArtModule = currentArt();
   let options: WorldOptions = { ...DEFAULT_WORLD_OPTIONS };
   const visitMode = !!o.visit;
   const camera = new Camera();

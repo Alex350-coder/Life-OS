@@ -755,32 +755,3 @@ export function drawWindowView(ctx: Ctx, r: Rect, hour: number, t: number, seed:
 }
 
 // ------------------------------------------------------------------ relógio
-
-export function drawClock(ctx: Ctx, r: Rect, date: Date): void {
-  clipTo(Math.round(r.x), Math.round(r.y), Math.round(r.w), Math.round(r.h));
-  const cx = r.x + r.w / 2;
-  const cy = r.y + r.h / 2;
-  const sec = date.getSeconds();
-  const min = date.getMinutes() + sec / 60;
-  const hr = (date.getHours() % 12) + min / 60;
-  const hand = (angle: number, len: number, color: string) => {
-    const a = angle - Math.PI / 2;
-    const steps = Math.ceil(len * 2);
-    let lx = -999;
-    let ly = -999;
-    for (let i = 1; i <= steps; i++) {
-      const d = (len * i) / steps;
-      const px = Math.floor(cx + Math.cos(a) * d);
-      const py = Math.floor(cy + Math.sin(a) * d);
-      if (px === lx && py === ly) continue;
-      fill(ctx, px, py, 1, 1, color);
-      lx = px;
-      ly = py;
-    }
-  };
-  const size = Math.min(r.w, r.h);
-  hand((hr / 12) * Math.PI * 2, size * 0.26, '#2b2f3b');
-  hand((min / 60) * Math.PI * 2, size * 0.4, '#3a3f4b');
-  hand((sec / 60) * Math.PI * 2, size * 0.38, 'rgba(224,90,90,0.85)');
-  fill(ctx, Math.floor(cx), Math.floor(cy), 1, 1, '#e05a5a');
-}
