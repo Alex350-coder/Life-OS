@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Task } from "../api/types";
 import { briefing, fail, installFakeApi, ok } from "../test/fakeApi";
 import { crearCoach } from "./ventanas/coach";
-import { tareasDelDia } from "./ventanas/hoy-tareas";
+import { casillaTarea, tareasDelDia } from "./ventanas/hoy-tareas";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -19,7 +19,7 @@ function coachMontado(refrescar: () => void = () => undefined) {
 }
 
 function tarea(over: Partial<Task>): Task {
-  return { id: "t-aaaaaa", title: "Informe de redes", status: "programada", area: "universidad", effort: "2h", progress: null, priority: "alta", due: null, scheduled: null, completed: null, path: "01-Universidad/redes.md", archived: false, ...over };
+  return { id: "t-aaaaaa", title: "Informe de redes", status: "programada", area: "universidad", effort: "2h", progress: null, priority: "alta", due: null, scheduled: null, completed: null, frequency: null, done_today: false, path: "01-Universidad/redes.md", archived: false, ...over };
 }
 
 const PLAN = tarea({});
@@ -32,6 +32,15 @@ describe("tareas del día", () => {
   it("junta las del plan y las que vencen hoy; primero las pendientes; nunca las canceladas", () => {
     const lista = tareasDelDia([HECHA, OTRA, VENCE, CANCELADA, PLAN], "2026-11-02", new Set(["t-aaaaaa"]));
     expect(lista.map((t) => t.id)).toEqual(["t-bbbbbb", "t-aaaaaa", "t-cccccc"]);
+  });
+});
+
+describe("actividades repetibles (ADR-0027)", () => {
+  it("la casilla sale marcada si hoy ya hay sesión, aunque la actividad siga abierta", () => {
+    const hoy = tarea({ status: "propuesta", frequency: "2-4", done_today: true });
+    const el = casillaTarea(hoy, () => Promise.resolve(true));
+    expect(el.querySelector("input")?.checked).toBe(true);
+    expect(el.textContent).toContain("2-4 por semana");
   });
 });
 

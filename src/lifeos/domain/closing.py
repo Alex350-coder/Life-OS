@@ -54,6 +54,7 @@ class TaskChange:
     progress_after: Progress | None
     remaining_before: Effort | None
     remaining_after: Effort | None
+    activity: bool = False  # repetible: se registra la sesión y la tarea no cambia (ADR-0027)
 
 
 def parse_progress(text: str) -> Progress:

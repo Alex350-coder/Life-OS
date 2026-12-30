@@ -4,7 +4,8 @@ Dos pasos, como `semana`/`aprobar`:
 - `preview` valida todas las respuestas y muestra qué cambiaría. No escribe ni audita nada.
 - `apply` vuelve a construir la vista previa (así falla antes de escribir) y aplica solo lo
   respondido:
-  1. actualiza cada tarea (actor `propietario`, auditado);
+  1. actualiza cada tarea (actor `propietario`, auditado); de una actividad repetible registra la
+     sesión del día y no cambia nada más (ADR-0027);
   2. anexa el resumen en `## Cierre`;
   3. el Coach propone al Jefe reubicar cada bloque no realizado.
 
@@ -19,6 +20,7 @@ from datetime import date, time, timedelta
 from functools import partial
 from zoneinfo import ZoneInfo
 
+from lifeos.application.activity_sessions import write_session
 from lifeos.application.checkin import append_to_section
 from lifeos.application.coach import CoachSession, NoDailyPlanError, schedule_zone
 from lifeos.application.tasks import ApplicationError, find_task, update_task
@@ -37,6 +39,7 @@ from lifeos.domain.ids import TaskId
 from lifeos.domain.plan import Block, BlockKind
 from lifeos.domain.plan_note import CLOSING_HEADING, PlanNoteError, daily_path, parse_daily_blocks
 from lifeos.domain.sections import section_lines
+from lifeos.domain.sessions import read_sessions
 from lifeos.domain.task import Checkbox
 from lifeos.ports.clock import Clock
 from lifeos.ports.logs import AuditLog, AuditRecord, AuditResult, LogWriteError
@@ -85,6 +88,7 @@ class _Today:
     work: tuple[Block, ...]
     zone: ZoneInfo
     closed: bool  # `## Cierre` ya tiene entradas
+    sessions: frozenset[TaskId]  # actividades ya registradas ese día (ADR-0027)
 
 
 class DailyClosing:
@@ -129,24 +133,28 @@ class DailyClosing:
             ) from error
         work = tuple(b for b in blocks if b.kind is BlockKind.TRABAJO)
         closed = bool((section_lines(text, CLOSING_SECTION) or ())[1:])
-        return _Today(day, path, work, zone, closed)
+        return _Today(day, path, work, zone, closed, read_sessions(text))
 
     def _change(self, answer: ClosingAnswer) -> TaskChange:
         located = find_task(self._vault, answer.task_id)
         if located.archived:
             raise ApplicationError(f"la tarea {answer.task_id} está archivada: restáurala antes")
         task = located.task
+        activity = task.frequency is not None
         return TaskChange(
             task_id=answer.task_id,
             title=task.title,
             kind=answer.kind,
             progress_before=task.progress,
-            progress_after=answer.progress,
+            progress_after=None if activity else answer.progress,
             remaining_before=task.effort,
-            remaining_after=answer.remaining,
+            remaining_after=None if activity else answer.remaining,
+            activity=activity,
         )
 
-    def _already_done(self, task_id: TaskId) -> bool:
+    def _already_done(self, task_id: TaskId, today: _Today) -> bool:
+        if task_id in today.sessions:
+            return True
         try:
             return find_task(self._vault, task_id).task.checkbox is Checkbox.DONE
         except ApplicationError:
@@ -160,7 +168,7 @@ class DailyClosing:
             if answer.task_id not in planned:
                 raise ApplicationError(f"{answer.task_id} no está en el plan de hoy ({today.day})")
         answered = {answer.task_id for answer in answers}
-        done = tuple(t for t in planned if t not in answered and self._already_done(t))
+        done = tuple(t for t in planned if t not in answered and self._already_done(t, today))
         not_done = {a.task_id for a in answers if a.kind is AnswerKind.NO}
         now = self._clock.now().timestamp()
         return ClosingPreview(
@@ -228,7 +236,23 @@ class DailyClosing:
         at = time(local.hour, local.minute)
         written: list[str] = []
         try:
-            for answer in answers:
+            for answer, change in zip(answers, preview.changes, strict=True):
+                if change.activity:
+                    if answer.kind is not AnswerKind.NO:
+                        self._audited(
+                            correlation,
+                            "registrar_sesion",
+                            str(answer.task_id),
+                            partial(
+                                write_session,
+                                self._vault,
+                                preview.day,
+                                answer.task_id,
+                                done=True,
+                            ),
+                            written,
+                        )
+                    continue
                 checkbox, fields = task_change(answer)
                 if checkbox is None and not fields:
                     continue

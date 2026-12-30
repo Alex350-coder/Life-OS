@@ -8,7 +8,7 @@ import { acciones } from "../acciones";
 import { etiqueta, fila, lineas, paginar, pestanas } from "../componentes";
 import { bloquear, campo, casilla, entrada, errorText, opcion, pintar, seccion, selector, texto, Ventana } from "../ventana";
 import { dia, TONO_BLOQUE } from "./formato";
-import { casillaTarea, tareasDelDia } from "./hoy-tareas";
+import { casillaTarea, hechaHoy, tareasDelDia } from "./hoy-tareas";
 import { hoyLocal } from "./mes";
 
 const ESTADOS = [
@@ -68,6 +68,7 @@ function tareasDeHoy(b: Briefing): [string, string][] {
 
 function cambios(p: ClosingPreview): string[] {
   return p.changes.map((c) => {
+    if (c.activity === true && c.kind !== "no") return `${c.title} → sesión registrada`;
     if (c.kind === "hecha") return `${c.title} → completada`;
     if (c.kind === "no") return `${c.title} → no realizada: propuesta de reubicación`;
     return `${c.title} → avance ${c.progress_after ?? "?"}, restante ${c.remaining_after ?? "?"}`;
@@ -126,7 +127,7 @@ export function crearCoach(refrescar: () => void): Ventana {
 
   function pintarTareas(): void {
     const lista = tareasDelDia(tareas, diaDeHoy, plan);
-    const hechas = lista.filter((t) => t.status === "completada").length;
+    const hechas = lista.filter(hechaHoy).length;
     pintar(
       delDia,
       seccion(
@@ -194,7 +195,7 @@ export function crearCoach(refrescar: () => void): Ventana {
 
   /** El cierre solo pregunta por lo que sigue pendiente; lo marcado con la casilla ya está hecho. */
   function pintarCierre(): void {
-    const hecho = new Set(tareas.filter((t) => t.status === "completada").map((t) => t.id));
+    const hecho = new Set(tareas.filter(hechaHoy).map((t) => t.id));
     filas = todas.filter((f) => !hecho.has(f.tarea));
     const ya = todas.filter((f) => hecho.has(f.tarea)).map((f) => f.titulo);
     pintar(

@@ -1,9 +1,10 @@
 """Constancia por día: tareas completadas y gimnasio (ADR-0025). Solo lectura.
 
-- **Tareas:** las tareas distintas completadas ese día. Se juntan dos fuentes:
+- **Tareas:** las tareas distintas completadas ese día. Se juntan tres fuentes:
   - la fecha ✅ de cada tarea, activa o archivada;
   - las «hecha: t-…» del `## Cierre` de la nota de ese día, que reconstruyen el pasado.
-  Una tarea que aparece en las dos solo cuenta una vez.
+  - las sesiones de actividades de `## Sesiones` de ese día (ADR-0027).
+  Una tarea que aparece en varias solo cuenta una vez.
 - **Gimnasio:** `- [gimnasio:: sí|no]` de `## Hábitos` en la nota del día; None si no se marcó.
 """
 
@@ -16,6 +17,7 @@ from lifeos.application.tasks import TaskQuery, query_tasks
 from lifeos.domain.adaptive_load import CLOSING_SECTION
 from lifeos.domain.habits import read_gym
 from lifeos.domain.sections import section_lines
+from lifeos.domain.sessions import read_sessions
 from lifeos.ports.vault import VaultPath, VaultStore
 
 MAX_DAYS = 371  # 53 semanas: lo que cabe en el gráfico
@@ -64,6 +66,7 @@ def constancy(vault: VaultStore, today: date, *, days: int = MAX_DAYS) -> Consta
             done[completed].add(key)
     notes = _daily_notes(vault, start, today)
     for day, text in notes.items():
+        done[day].update(str(task_id) for task_id in read_sessions(text))
         for line in section_lines(text, CLOSING_SECTION) or ():
             done[day].update(_DONE_IN_CLOSING.findall(line))
     records = tuple(

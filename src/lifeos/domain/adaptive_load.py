@@ -4,7 +4,8 @@ Regla determinista y explicable: con los cierres de los últimos días, el Jefe 
 de la semana siguiente si el propietario está cumpliendo poco. Nunca lo sube por encima de
 `foco_max_dia`: ese límite lo pone el propietario y es un techo, no un objetivo.
 
-Puntuación de cada tarea respondida en `## Cierre`: hecha = 1, avance = 0,5, no realizada = 0.
+Puntuación de cada tarea en `## Cierre`: hecha (en el cierre o con la casilla) = 1, avance = 0,5,
+no realizada = 0.
 Las tareas "sin respuesta" no cuentan.
 """
 
@@ -24,7 +25,7 @@ LOW_PERCENT = 70
 ROUND_MINUTES = 30
 FLOOR_MINUTES = 60
 FULL_PERCENT = 100
-_SCORES = (("hecha:", 1.0), ("avance:", 0.5), ("no realizada:", 0.0))
+_SCORES = (("hecha:", 1.0), ("ya hecha:", 1.0), ("avance:", 0.5), ("no realizada:", 0.0))
 # El cierre escribe "- HH:MM — texto" (CheckInEntry.render); "·" se acepta por notas antiguas.
 _ENTRY_RE = re.compile(r"^\s*-\s*(?:\d{1,2}:\d{2}\s*[·—]\s*)?(?P<body>.+)$")
 

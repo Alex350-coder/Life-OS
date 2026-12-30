@@ -6,16 +6,24 @@ Las mismas órdenes que la CLI: `capturar`, `tareas`, `semana`, `aprobar`, `sema
 historial y agentes).
 """
 
+from collections.abc import Iterable
 from typing import Annotated
 
 from fastapi import APIRouter, Query, Request
 from fastapi.responses import JSONResponse, Response
 
+from lifeos.application.activity_sessions import sessions_on
 from lifeos.application.agents_overview import agents_overview
 from lifeos.application.capture import capture
 from lifeos.application.history import DEFAULT_LIMIT, MAX_LIMIT, recent_changes
 from lifeos.application.jefe import PlanOutcome
-from lifeos.application.tasks import MAX_UPCOMING_DAYS, TaskQuery, query_tasks, upcoming_tasks
+from lifeos.application.tasks import (
+    MAX_UPCOMING_DAYS,
+    LocatedTask,
+    TaskQuery,
+    query_tasks,
+    upcoming_tasks,
+)
 from lifeos.application.usage_report import summarize
 from lifeos.bootstrap import Runtime
 from lifeos.domain.closing import ClosingAnswer, answer_from_input
@@ -195,6 +203,13 @@ def capturar(request: Request, body: CaptureIn) -> JSONResponse:
     return ok(serialize.capture(path), 201)
 
 
+def _done_today(runtime: Runtime, found: Iterable[LocatedTask]) -> frozenset[TaskId]:
+    """Actividades con sesión hoy (ADR-0027). Sin actividades no hace falta leer el día."""
+    if not any(item.task.frequency is not None for item in found):
+        return frozenset()
+    return sessions_on(vault(runtime), coach(runtime).today())
+
+
 @router.get("/tareas")
 def tareas(
     request: Request,
@@ -209,7 +224,8 @@ def tareas(
         text=texto or None,
         include_archived=archivadas,
     )
-    return ok(serialize.tasks(query_tasks(vault(_base(request)), query)))
+    found = query_tasks(vault(_base(request)), query)
+    return ok(serialize.tasks(found, _done_today(_base(request), found)))
 
 
 @router.get("/tareas/proximas")
@@ -218,7 +234,8 @@ def proximas(
 ) -> JSONResponse:
     runtime = _base(request)
     today = coach(runtime).today()
-    return ok(serialize.tasks(upcoming_tasks(vault(runtime), today, days=dias)))
+    found = upcoming_tasks(vault(runtime), today, days=dias)
+    return ok(serialize.tasks(found, _done_today(runtime, found)))
 
 
 # --- Historial, agentes y uso (solo lectura) -------------------------------------------------

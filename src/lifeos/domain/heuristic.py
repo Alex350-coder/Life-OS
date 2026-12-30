@@ -2,7 +2,8 @@
 
 Ordena por dependencias, fecha límite y prioridad, y coloca bloques solo en el tiempo libre y
 dentro del presupuesto diario: nunca toca compromisos fijos, tiempo protegido ni el tiempo
-libre mínimo. Lo que no cabe se informa con motivo y propuesta de aplazamiento. La propuesta
+libre mínimo. Después reparte las actividades repetibles (`activity_planner.py`, ADR-0027). Lo que
+no cabe se informa con motivo y propuesta de aplazamiento. La propuesta
 aún debe pasar el validador.
 """
 
@@ -11,7 +12,9 @@ from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
 
+from lifeos.domain.activity_planner import missing_minimums, place_activities
 from lifeos.domain.capacity import Interval
+from lifeos.domain.day_slots import DaySlots, allowed_days, minutes_between, open_days
 from lifeos.domain.ids import TaskId
 from lifeos.domain.plan import (
     PLANNABLE,
@@ -90,7 +93,7 @@ def _candidates(context: PlanningContext, out: _Outcome) -> dict[TaskId, Task]:
                 )
             )
             continue
-        if task.inferred:
+        if task.inferred and task.frequency is None:
             out.alerts.append(f"'{task.title}' ({task_id}): esfuerzo inferido, confírmalo")
         if task.due is not None and task.due < today:
             out.alerts.append(f"'{task.title}' ({task_id}): fecha límite vencida el {task.due}")
@@ -140,35 +143,6 @@ def _ordered(candidates: dict[TaskId, Task], out: _Outcome) -> list[Task]:
 # --- Colocación -------------------------------------------------------------------------------
 
 
-@dataclass
-class _Day:
-    day: date
-    budget: int
-    slots: list[tuple[datetime, datetime]]  # huecos libres en UTC, ordenados
-
-
-def _days(context: PlanningContext) -> list[_Day]:
-    return [
-        _Day(
-            day=capacity.day,
-            budget=capacity.budget_minutes,
-            slots=[(i.start.astimezone(UTC), i.end.astimezone(UTC)) for i in capacity.free],
-        )
-        for capacity in context.days
-    ]
-
-
-def _allowed_days(task: Task, days: list[_Day], today: date) -> list[_Day]:
-    """Antes de la fecha límite primero; el propio día solo si hace falta; nunca después."""
-    if task.due is None or task.due < today:
-        return days
-    return [d for d in days if d.day < task.due] + [d for d in days if d.day == task.due]
-
-
-def _minutes(start: datetime, end: datetime) -> int:
-    return int((end - start).total_seconds()) // 60
-
-
 def _chunk(remaining: int, room: int, context: PlanningContext, divisible: bool) -> int:
     limits = context.limits
     if not divisible:
@@ -182,7 +156,7 @@ def _chunk(remaining: int, room: int, context: PlanningContext, divisible: bool)
 
 
 def _take(
-    day: _Day, task: Task, remaining: int, earliest: datetime, context: PlanningContext
+    day: DaySlots, task: Task, remaining: int, earliest: datetime, context: PlanningContext
 ) -> tuple[list[Block], int]:
     blocks = []
     for index in range(len(day.slots)):
@@ -192,7 +166,7 @@ def _take(
             begin = max(start, earliest)
             if begin >= end:
                 break
-            room = min(_minutes(begin, end), day.budget)
+            room = min(minutes_between(begin, end), day.budget)
             chunk = _chunk(remaining, room, context, task.divisible)
             if chunk == 0:
                 break
@@ -234,7 +208,7 @@ def _suggestion(task: Task, context: PlanningContext) -> str:
 
 
 def _place(
-    task_id: TaskId, task: Task, days: list[_Day], context: PlanningContext, out: _Outcome
+    task_id: TaskId, task: Task, days: list[DaySlots], context: PlanningContext, out: _Outcome
 ) -> None:
     effort = _effort(task)
     problem = _blocking_problem(task, context, out)
@@ -250,7 +224,7 @@ def _place(
     )
     remaining = effort
     placed: list[Block] = []
-    for day in _allowed_days(task, days, _today(context)):
+    for day in allowed_days(task, days, _today(context)):
         blocks, remaining = _take(day, task, remaining, earliest, context)
         placed += blocks
         if remaining == 0:
@@ -269,8 +243,27 @@ def _place(
     )
 
 
-def _justification(out: _Outcome) -> str:
+def _split(
+    candidates: dict[TaskId, Task],
+) -> tuple[dict[TaskId, Task], dict[TaskId, Task]]:
+    """Tareas de una vez y actividades repetibles (ADR-0027)."""
+    one_off = {i: t for i, t in candidates.items() if t.frequency is None}
+    return one_off, {i: t for i, t in candidates.items() if t.frequency is not None}
+
+
+def _inferred_activities(activities: dict[TaskId, Task]) -> tuple[str, ...]:
+    count = sum(task.inferred for task in activities.values())
+    if not count:
+        return ()
+    return (f"{count} actividades con duración o frecuencia inferidas: confírmalas",)
+
+
+def _justification(out: _Outcome, summary: str) -> str:
     planned = len({block.task_id for block in out.work})
+    return " ".join(filter(None, (_base_justification(planned, out), summary)))
+
+
+def _base_justification(planned: int, out: _Outcome) -> str:
     return (
         "Propuesta de la heurística determinista: ordena por dependencias, fecha límite y "
         f"prioridad; {planned} tareas con bloques y {len(out.unplanned)} sin planificar del todo."
@@ -284,17 +277,21 @@ def _sorted(blocks: Iterable[Block]) -> tuple[Block, ...]:
 def propose(context: PlanningContext) -> PlanProposal:
     out = _Outcome()
     candidates = _candidates(context, out)
-    days = _days(context)
-    for task in _ordered(candidates, out):
+    days = open_days(context)
+    one_off, activities = _split(candidates)
+    for task in _ordered(one_off, out):
         if task.id is not None:  # las candidatas siempre tienen id
             _place(task.id, task, days, context, out)
+    placed = place_activities(activities, days, context)
+    out.work += placed.blocks
+    out.unplanned += missing_minimums(activities, context, placed.blocks)
     return PlanProposal(
         week=context.week,
         blocks=(*fixed_and_protected_blocks(context), *_sorted(out.work)),
         unplanned=tuple(out.unplanned),
-        justification=_justification(out),
+        justification=_justification(out, placed.summary),
         origin=PlanOrigin.HEURISTICA,
-        alerts=tuple(out.alerts),
+        alerts=(*out.alerts, *_inferred_activities(activities)),
     )
 
 
@@ -308,12 +305,13 @@ def unplanned_after(
 ) -> tuple[tuple[Unplanned, ...], tuple[str, ...]]:
     """Lo que una propuesta ajena (p. ej., del modelo) deja sin planificar, más las alertas."""
     out = _Outcome()
-    candidates = _candidates(context, out)
+    one_off, activities = _split(_candidates(context, out))
+    blocks = tuple(work)
     planned: dict[TaskId, int] = {}
-    for block in work:
+    for block in blocks:
         if block.task_id is not None:
             planned[block.task_id] = planned.get(block.task_id, 0) + block.interval.minutes
-    for task_id, task in candidates.items():
+    for task_id, task in one_off.items():
         remaining = _effort(task) - planned.get(task_id, 0)
         if remaining <= 0:
             continue
@@ -328,4 +326,5 @@ def unplanned_after(
                 _suggestion(task, context),
             )
         )
-    return tuple(out.unplanned), tuple(out.alerts)
+    out.unplanned += missing_minimums(activities, context, blocks)
+    return tuple(out.unplanned), (*out.alerts, *_inferred_activities(activities))

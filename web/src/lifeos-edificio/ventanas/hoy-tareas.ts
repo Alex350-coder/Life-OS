@@ -5,17 +5,22 @@ import type { Task } from "../../api/types";
 import { h } from "../../habblaud/ui/dom";
 import { RUTA } from "../acciones";
 
+/** Completada, o actividad repetible con la sesión de hoy hecha (ADR-0027). */
+export function hechaHoy(t: Task): boolean {
+  return t.status === "completada" || t.done_today;
+}
+
 /** Del plan de hoy o con vencimiento hoy, sin canceladas; primero las pendientes. */
 export function tareasDelDia(tareas: readonly Task[], dia: string, delPlan: ReadonlySet<string>): Task[] {
   const del = tareas.filter((t) => t.id !== null && t.status !== "cancelada" && (delPlan.has(t.id) || t.due === dia));
-  const hecha = (t: Task) => (t.status === "completada" ? 1 : 0);
+  const hecha = (t: Task) => (hechaHoy(t) ? 1 : 0);
   return [...del].sort((a, b) => hecha(a) - hecha(b));
 }
 
 export function casillaTarea(t: Task, cambiar: (t: Task, marcada: boolean) => Promise<boolean>): HTMLElement {
   const input = h("input", { class: "lo-check__box", type: "checkbox", attrs: { "data-rutas": `${RUTA.completar}|${RUTA.reabrir}` } });
-  input.checked = t.status === "completada";
-  const detalle = [t.area, t.due === null ? null : `vence ${t.due}`].filter((x): x is string => x !== null).join(" · ");
+  input.checked = hechaHoy(t);
+  const detalle = [t.area, t.frequency === null ? null : `${t.frequency} por semana`, t.due === null ? null : `vence ${t.due}`].filter((x): x is string => x !== null).join(" · ");
   const fila = h(
     "label",
     { class: `lo-check lo-hecha${input.checked ? " lo-hecha--si" : ""}` },

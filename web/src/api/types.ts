@@ -110,6 +110,8 @@ export interface Task {
   due: string | null;
   scheduled: string | null;
   completed: string | null; // fecha ✅ (ADR-0025)
+  frequency: string | null; // sesiones por semana de una actividad repetible (ADR-0027)
+  done_today: boolean; // actividad con sesión registrada hoy
   path: string;
   archived: boolean;
 }
@@ -122,6 +124,7 @@ export interface TaskChange {
   progress_after: string | null;
   remaining_before: string | null;
   remaining_after: string | null;
+  activity?: boolean; // repetible: se registra la sesión y la tarea no cambia
 }
 
 export interface ClosingPreview {

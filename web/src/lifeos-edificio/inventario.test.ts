@@ -24,7 +24,7 @@ const PROPUESTA: ReviewItem = {
 };
 const USO = { month: "2026-11", rows: [], total: { agent: "", ritual: "", calls: 0, attempts: 0, errors: 0, tokens_prompt: 0, tokens_completion: 0, tokens_unknown: 0, cost_estimated_usd: "0", cost_unknown: 0 }, malformed: 0 };
 
-const TAREA: Task = { id: "t-aaaaaa", title: "Informe", status: "programada", area: "universidad", effort: "1h", progress: null, priority: "media", due: null, scheduled: null, completed: null, path: "x.md", archived: false };
+const TAREA: Task = { id: "t-aaaaaa", title: "Informe", status: "programada", area: "universidad", effort: "1h", progress: null, priority: "media", due: null, scheduled: null, completed: null, frequency: null, done_today: false, path: "x.md", archived: false };
 
 async function conDatos() {
   installFakeApi({

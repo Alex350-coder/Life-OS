@@ -76,3 +76,23 @@ def test_constancy_requires_a_session_and_bounds_the_window(web: Web) -> None:
     web.login()
     assert web.client.get("/api/constancia", params={"dias": 0}).status_code == 422
     assert web.client.get("/api/constancia", params={"dias": 999}).status_code == 422
+
+
+def test_the_box_of_an_activity_marks_today_and_leaves_it_open(web: Web) -> None:
+    csrf = web.login()
+    note = web.vault / TASKS_NOTE
+    text = note.read_text(encoding="utf-8")
+    line = next(item for item in text.splitlines() if "t-bbbbbb" in item)
+    note.write_text(text.replace(line, f"{line} [frecuencia:: 2-3]"), encoding="utf-8")
+
+    def listed() -> dict[str, object]:
+        tasks = web.client.get("/api/tareas").json()["data"]
+        found: dict[str, object] = next(t for t in tasks if t["id"] == "t-bbbbbb")
+        return found
+
+    done = web.post("/api/tareas/t-bbbbbb/completar", {}, csrf)
+    task = done.json()["data"]  # type: ignore[attr-defined]
+    assert (task["status"], task["frequency"], task["done_today"]) == ("propuesta", "2-3", True)
+    assert listed()["done_today"] is True
+    web.post("/api/tareas/t-bbbbbb/reabrir", {}, csrf)
+    assert listed()["done_today"] is False

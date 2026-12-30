@@ -18,7 +18,7 @@ propuestas del Coach; `aprobar` la vuelve a validar y republica solo hoy y los d
 
 import uuid
 from dataclasses import dataclass, replace
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from typing import Protocol
 from zoneinfo import ZoneInfo
 
@@ -39,6 +39,7 @@ from lifeos.domain.errors import ValidationError
 from lifeos.domain.external import ExternalBusy, first_overlap
 from lifeos.domain.heuristic import propose, unplanned_after
 from lifeos.domain.horario_note import HORARIO_NOTE, parse_horario
+from lifeos.domain.ids import TaskId
 from lifeos.domain.load import DayLoad, day_loads
 from lifeos.domain.plan import (
     Block,
@@ -63,12 +64,14 @@ from lifeos.domain.plan_note import (
 )
 from lifeos.domain.replan import adjust_context, planning_floor, split_history
 from lifeos.domain.schedule import MINUTES_PER_DAY, Schedule
+from lifeos.domain.sessions import read_sessions
 from lifeos.domain.weeks import IsoWeek
 from lifeos.ports.calendar import CalendarError
 from lifeos.ports.clock import Clock
 from lifeos.ports.vault import NoteNotFoundError, Snapshot, VaultPath
 
 JEFE_ID = "jefe"
+SESSION_WINDOW_DAYS = 35  # sesiones de actividades que recuerda el reparto (ADR-0027)
 
 
 class PlanNotFoundError(ApplicationError):
@@ -220,10 +223,28 @@ class JefePlanner:
         now: datetime,
         external: tuple[ExternalBusy, ...] = (),
     ) -> PlanningContext:
-        located = self._tools.listar_tareas(actor, TaskQuery())
-        return build_context(
-            schedule, week, (item.task for item in located), now=now, external=external
-        )
+        tasks = [item.task for item in self._tools.listar_tareas(actor, TaskQuery())]
+        repeatable = any(task.frequency is not None for task in tasks)
+        sessions = self._sessions(actor, schedule) if repeatable else {}
+        return build_context(schedule, week, tasks, now=now, external=external, sessions=sessions)
+
+    def _sessions(self, actor: ActorContext, schedule: Schedule) -> dict[TaskId, frozenset[date]]:
+        """Días recientes con sesión de cada actividad, según `Diario/` (ADR-0027)."""
+        today = self._clock.now().astimezone(schedule.zone).date()
+        found: dict[TaskId, frozenset[date]] = {}
+        for offset in range(SESSION_WINDOW_DAYS):
+            day = today - timedelta(days=offset)
+            try:
+                text = self._tools.leer_nota(actor, daily_path(day))
+            except NoteNotFoundError:
+                continue
+            try:
+                practiced = read_sessions(text)
+            except ValidationError as error:
+                raise ApplicationError(f"{daily_path(day)}: {error.reason}") from error
+            for task_id in practiced:
+                found[task_id] = found.get(task_id, frozenset()) | {day}
+        return found
 
     def context(self, week: IsoWeek, *, now: datetime | None = None) -> PlanningContext:
         """Contexto de planificación tal como lo vería ahora el Jefe."""

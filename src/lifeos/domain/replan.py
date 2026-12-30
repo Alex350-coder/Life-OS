@@ -17,6 +17,7 @@ from datetime import date, datetime
 
 from lifeos.domain.adjustments import Adjustment, AdjustmentKind
 from lifeos.domain.capacity import DayCapacity, Interval, budget, local_datetime, subtract
+from lifeos.domain.ids import TaskId
 from lifeos.domain.plan import Block, BlockKind, Conflict, ConflictCode, PlanningContext
 from lifeos.domain.schedule import Schedule
 
@@ -91,7 +92,26 @@ def adjust_context(
         _adjust_day(capacity, schedule, context, used=used[capacity.day], adjustments=adjustments)
         for capacity in context.days
     )
-    return replace(context, days=days)
+    return replace(context, days=days, sessions=_with_today(context, history, adjustments))
+
+
+def _with_today(
+    context: PlanningContext, history: Sequence[Block], adjustments: Sequence[Adjustment]
+) -> dict[TaskId, frozenset[date]]:
+    """La sesión de hoy que ya empezó cuenta aunque no esté marcada (ADR-0027): la revisión no
+    pone otra el mismo día, salvo que se diera por perdida."""
+    today = context.local_day(context.not_before)
+    missed = {
+        a.task_id for a in adjustments if a.kind is AdjustmentKind.BLOQUE_PERDIDO and a.day == today
+    }
+    sessions = dict(context.sessions)
+    for block in history:
+        task = context.tasks.get(block.task_id) if block.task_id is not None else None
+        if task is None or task.id is None or task.frequency is None or task.id in missed:
+            continue
+        if context.local_day(block.interval.start) == today:
+            sessions[task.id] = sessions.get(task.id, frozenset()) | {today}
+    return sessions
 
 
 def _signature(block: Block) -> tuple[object, ...]:
