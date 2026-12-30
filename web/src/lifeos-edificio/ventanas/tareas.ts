@@ -35,7 +35,7 @@ const DIAS = [
 ] as const;
 
 export function filaTarea(t: Task): Fila {
-  const detalle = [t.area, t.due === null ? null : `vence ${dia(t.due)}`, t.effort === null ? null : `esfuerzo ${t.effort}`, t.id];
+  const detalle = [t.area, t.due === null ? null : `vence ${dia(t.due)}`, t.effort === null ? null : `esfuerzo ${t.effort}`, t.frequency === null ? null : `${t.frequency} por semana`, t.id];
   return { titulo: t.title, etiquetas: [{ texto: t.status, tono: tonoEstado(t.status) }], detalle: detalle.filter((x): x is string => x !== null).join(" · ") };
 }
 

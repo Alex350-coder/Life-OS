@@ -6,7 +6,7 @@ validador exige que el plan los contenga exactamente.
 
 import unicodedata
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timedelta
 from enum import StrEnum
 from types import MappingProxyType
@@ -124,6 +124,7 @@ class ConflictCode(StrEnum):
     TAREA_DESCONOCIDA = "tarea_desconocida"
     TAREA_NO_PLANIFICABLE = "tarea_no_planificable"
     EXCEDE_ESFUERZO = "excede_esfuerzo"
+    EXCEDE_FRECUENCIA = "excede_frecuencia"  # más sesiones por semana que el máximo (ADR-0027)
     BLOQUE_CORTO = "bloque_corto"
     BLOQUE_LARGO = "bloque_largo"
     NO_DIVISIBLE_PARTIDA = "no_divisible_partida"
@@ -154,10 +155,16 @@ class PlanningContext:
     not_before: datetime
     # Intervalos ocupados de calendarios externos que tocan la semana (F7-T02, ADR-0017).
     external: tuple[ExternalBusy, ...] = ()
+    # Días recientes con una sesión registrada de cada actividad (ADR-0027).
+    sessions: Mapping[TaskId, frozenset[date]] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         # Copia de solo lectura: nadie puede cambiar las tareas tras validar.
         object.__setattr__(self, "tasks", MappingProxyType(dict(self.tasks)))
+        object.__setattr__(self, "sessions", MappingProxyType(dict(self.sessions)))
+
+    def done_this_week(self, task_id: TaskId) -> frozenset[date]:
+        return self.sessions.get(task_id, frozenset()) & frozenset(self.week.days())
 
     def day(self, day: date) -> DayCapacity | None:
         return next((capacity for capacity in self.days if capacity.day == day), None)
@@ -196,6 +203,7 @@ def build_context(
     *,
     now: datetime,
     external: Iterable[ExternalBusy] = (),
+    sessions: Mapping[TaskId, frozenset[date]] | None = None,
 ) -> PlanningContext:
     if now.utcoffset() is None:
         raise ValidationError("ahora", now, "requiere zona horaria")
@@ -224,6 +232,7 @@ def build_context(
         incomplete=tuple(incomplete),
         not_before=now,
         external=relevant,
+        sessions=sessions or {},
     )
 
 

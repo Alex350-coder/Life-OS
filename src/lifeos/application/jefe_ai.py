@@ -27,7 +27,7 @@ from lifeos.domain.plan import (
 )
 from lifeos.domain.plan_note import format_span
 from lifeos.domain.proposals import DraftBlock, PlanDraft
-from lifeos.domain.task import TaskStatus
+from lifeos.domain.task import Task, TaskStatus
 from lifeos.ports.llm import ChatMessage, ModelOutputError, OutputSchema
 
 RITUAL = "plan_semanal"
@@ -42,6 +42,10 @@ SYSTEM_PROMPT = (
     '"fin": "HH:MM"}], "justificacion": "texto breve"}.\n'
     "- Usa solo ids de las tareas de los DATOS y solo dentro de sus huecos libres.\n"
     "- No superes la capacidad diaria (capacidad_min) ni el esfuerzo de cada tarea.\n"
+    "- Una tarea con 'frecuencia' es una actividad que se repite: su esfuerzo es lo que dura una "
+    "sesión. Como mucho una sesión al día, en un solo bloque, y entre el mínimo y el máximo de "
+    "sesiones por semana contando 'sesiones_hechas' (fechas en las que ya no cabe otra). "
+    "Separa las sesiones y deja descansar días.\n"
     "- Cada bloque dura entre el bloque mínimo y el máximo; solo puede ser menor que el bloque "
     "mínimo si cubre todo el esfuerzo de la tarea.\n"
     "- Una tarea no divisible va en un único bloque igual a su esfuerzo.\n"
@@ -63,6 +67,15 @@ def _pending_dependencies(context: PlanningContext, depends_on: tuple[Any, ...])
         if task is None or task.status is not TaskStatus.COMPLETADA:
             pending.append(str(dep))
     return pending
+
+
+def _activity_fields(task: Task, context: PlanningContext) -> dict[str, Any]:
+    if task.frequency is None or task.id is None:
+        return {}
+    return {
+        "frecuencia": {"min": task.frequency.minimum, "max": task.frequency.maximum},
+        "sesiones_hechas": [day.isoformat() for day in sorted(context.done_this_week(task.id))],
+    }
 
 
 def _payload(context: PlanningContext) -> dict[str, Any]:
@@ -89,6 +102,7 @@ def _payload(context: PlanningContext) -> dict[str, Any]:
                 "prioridad": task.priority.value,
                 "depende": _pending_dependencies(context, task.depends_on),
                 "divisible": task.divisible,
+                **_activity_fields(task, context),
             }
             for task in plannable_tasks(context)
         ],

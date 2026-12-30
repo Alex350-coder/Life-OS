@@ -13,6 +13,8 @@ MINUTES_PER_HOUR = 60
 MAX_PERCENT = 100
 _EFFORT_RE = re.compile(r"(\d+(?:\.\d+)?)([mh])")
 _PROGRESS_RE = re.compile(r"(\d+)%?")
+_FREQUENCY_RE = re.compile(r"([0-9])(?:\s*[-–]\s*([0-9]))?")
+DAYS_PER_WEEK = 7
 
 
 def _parse_enum[E: StrEnum](enum_cls: type[E], field: str, text: str) -> E:
@@ -113,6 +115,33 @@ class Effort:
 
 
 @dataclass(frozen=True, slots=True)
+class Frequency:
+    """Sesiones por semana de una actividad repetible, como mucho una al día (ADR-0027)."""
+
+    minimum: int
+    maximum: int
+
+    def __post_init__(self) -> None:
+        if not 0 <= self.minimum <= self.maximum or not 1 <= self.maximum <= DAYS_PER_WEEK:
+            raise ValidationError(
+                "frecuencia", self.render(), "mínimo y máximo entre 0 y 7, con el máximo desde 1"
+            )
+
+    @classmethod
+    def parse(cls, text: str) -> "Frequency":
+        match = _FREQUENCY_RE.fullmatch(text.strip())
+        if match is None:
+            raise ValidationError("frecuencia", text, "formato esperado: 3 o 2-4 (por semana)")
+        minimum = int(match[1])
+        return cls(minimum, int(match[2]) if match[2] is not None else minimum)
+
+    def render(self) -> str:
+        if self.minimum == self.maximum:
+            return str(self.minimum)
+        return f"{self.minimum}-{self.maximum}"
+
+
+@dataclass(frozen=True, slots=True)
 class Progress:
     """Avance en porcentaje entero entre 0 y 100."""
 
@@ -155,6 +184,8 @@ class Task:
     # Planificación (planificador.md): tareas que deben terminar antes y si admite partirse.
     depends_on: tuple[TaskId, ...] = ()
     divisible: bool = True
+    # Actividad repetible (ADR-0027): `effort` es lo que dura cada sesión y no se agota.
+    frequency: Frequency | None = None
 
     def __post_init__(self) -> None:
         if not self.title.strip():
@@ -163,6 +194,10 @@ class Task:
             raise ValidationError("depende", self.depends_on, "dependencia repetida")
         if self.id is not None and self.id in self.depends_on:
             raise ValidationError("depende", self.id.value, "una tarea no depende de sí misma")
+        if self.frequency is not None and self.depends_on:
+            raise ValidationError(
+                "frecuencia", self.frequency.render(), "una actividad no puede tener dependencias"
+            )
 
     @property
     def status(self) -> TaskStatus:

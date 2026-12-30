@@ -10,6 +10,7 @@ V2: la interfaz web es el edificio de Habblaud adaptado a LifeOS (ADR-0022, ADR-
 
 ## Qué puedes hacer
 - **Planificar la semana** con el Jefe: proponer, aprobar y replanificar, con límites de carga verificados en código.
+- **Repartir actividades repetibles:** el sistema decide cada semana cuántas sesiones y qué días (ver [Actividades](#actividades-repetibles-adr-0027)).
 - **Acompañar el día** con el Coach: el plan de hoy, check-ins y el cierre con vista previa.
 - **Completar tareas al instante** con las casillas de Hoy. Cada tarea completada guarda su fecha `✅` (ADR-0025).
 - **Ver tu constancia** en dos gráficos tipo GitHub: los días que completaste tareas y los que fuiste al gimnasio (ver [Constancia](#constancia-tareas-completadas-y-gimnasio-adr-0025)).
@@ -183,6 +184,19 @@ uv run lifeos-web                            # escucha solo en 127.0.0.1:8765 (L
   - Nunca se deduce del plan: lo marcas tú. Se puede marcar un día pasado (hasta un año), nunca uno futuro.
   - No guarda rutinas, pesos ni duración: no es un dato de Salud.
 - **API:** `POST /api/tareas/{id}/completar` y `/reabrir`, `GET /api/constancia?dias=N` (hasta 371) y `POST /api/gimnasio` (`{"fue": true, "dia": "AAAA-MM-DD"}`, `dia` opcional). Las escrituras se auditan como `propietario` (`completar_tarea`, `reabrir_tarea` y `registrar_gimnasio`).
+
+## Actividades repetibles (ADR-0027)
+Una tarea con `[frecuencia:: 2-4]` es una actividad: el sistema decide cada semana cuántas sesiones hace, entre el mínimo y el máximo, y en qué días.
+
+```markdown
+- [ ] Inglés: sesión de práctica [id:: t-7f3k2m] [area:: carrera] [esfuerzo:: 1h] [prioridad:: alta] [frecuencia:: 2-4]
+```
+
+- `[esfuerzo::]` es lo que dura **una** sesión. `[frecuencia:: 0-2]` permite que descanse una semana entera.
+- Orden del reparto: tareas de una vez, mínimos de todas las actividades y extras por importancia y olvido.
+- La casilla de Hoy o «hecha» en el cierre registran la sesión en `## Sesiones` de `Diario/`; la actividad sigue abierta. Para retirarla, márcala `[x]` en su nota.
+- Lo que va todos los días (proyectos, contenido, gimnasio) no es una actividad: es tiempo protegido de `_sistema/horario.md`.
+- La justificación del plan dice cuántas sesiones recibe cada una y cuáles descansan.
 
 ## Respaldo cifrado de la bóveda (SEC-14; ADR-0016)
 ```bash

@@ -22,7 +22,7 @@ from lifeos.domain.plan import (
     PlanProposal,
     fixed_and_protected_blocks,
 )
-from lifeos.domain.task import Task, TaskStatus
+from lifeos.domain.task import Frequency, Task, TaskStatus
 
 
 def _hhmm(block: Block, context: PlanningContext) -> str:
@@ -219,7 +219,6 @@ def _effort(task: Task) -> int:
 
 
 def _check_task_blocks(task: Task, blocks: list[Block], context: PlanningContext) -> list[Conflict]:
-    limits = context.limits
     effort = _effort(task)
     total = sum(block.interval.minutes for block in blocks)
     name = f"'{task.title}' ({task.id})"
@@ -238,6 +237,53 @@ def _check_task_blocks(task: Task, blocks: list[Block], context: PlanningContext
                 f"{name} no es divisible: necesita un único bloque de {effort} min",
             )
         )
+    return conflicts + _check_block_sizes(task, blocks, context)
+
+
+def _check_activity(
+    task: Task,
+    frequency: Frequency,
+    task_id: TaskId,
+    blocks: list[Block],
+    context: PlanningContext,
+) -> list[Conflict]:
+    """Como mucho una sesión al día y `frequency.maximum` a la semana, con las ya hechas."""
+    name = f"'{task.title}' ({task_id})"
+    per_day: dict[date, int] = defaultdict(int)
+    for block in blocks:
+        per_day[_day(block, context)] += block.interval.minutes
+    conflicts = [
+        Conflict(
+            ConflictCode.EXCEDE_ESFUERZO,
+            f"{name}: {minutes} min el {day} superan una sesión ({_effort(task)} min)",
+            day,
+        )
+        for day, minutes in sorted(per_day.items())
+        if minutes > _effort(task)
+    ]
+    done = context.done_this_week(task_id)
+    conflicts += [
+        Conflict(
+            ConflictCode.EXCEDE_FRECUENCIA,
+            f"{name}: el {day} ya tiene una sesión hecha; vuelve a proponer la semana",
+            day,
+        )
+        for day in sorted(per_day.keys() & done)
+    ]
+    sessions = len(per_day.keys() | done)
+    if sessions > frequency.maximum:
+        conflicts.append(
+            Conflict(
+                ConflictCode.EXCEDE_FRECUENCIA,
+                f"{name}: {sessions} sesiones superan el máximo semanal ({frequency.maximum})",
+            )
+        )
+    return conflicts + _check_block_sizes(task, blocks, context)
+
+
+def _check_block_sizes(task: Task, blocks: list[Block], context: PlanningContext) -> list[Conflict]:
+    limits, effort = context.limits, _effort(task)
+    conflicts: list[Conflict] = []
     for block in blocks:
         minutes = block.interval.minutes
         if minutes > limits.block_max:
@@ -323,6 +369,9 @@ def _check_tasks(work: Iterable[Block], context: PlanningContext) -> list[Confli
                     f"'{task.title}' ({task_id}) está {task.status} y no se puede programar",
                 )
             )
+            continue
+        if task.frequency is not None:
+            conflicts += _check_activity(task, task.frequency, task_id, blocks, context)
             continue
         conflicts += _check_task_blocks(task, blocks, context)
         conflicts += _check_dependencies(task, blocks, by_task, context)

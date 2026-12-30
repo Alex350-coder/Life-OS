@@ -5,9 +5,15 @@ Es una acción explícita del propietario (RULES D.4), inmediata y reversible:
 - reabrir vuelve a `[ ]` y quita la fecha; el estado anterior se recupera porque sale de la
   casilla.
 
+Una actividad repetible no se completa: la casilla registra la sesión de hoy en `Diario/` y la
+actividad sigue abierta (ADR-0027).
+
 Repetir no escribe nada. Una tarea cancelada no se toca desde aquí.
 """
 
+from datetime import date
+
+from lifeos.application.activity_sessions import sessions_on, write_session
 from lifeos.application.coach import CoachSession
 from lifeos.application.owner_audit import OwnerAudit
 from lifeos.application.tasks import ApplicationError, LocatedTask, find_task, update_task
@@ -34,11 +40,24 @@ class TaskCompletion:
             )
         return located
 
+    def _session(
+        self, located: LocatedTask, task_id: TaskId, day: date, *, done: bool
+    ) -> LocatedTask:
+        if (task_id in sessions_on(self._vault, day)) is not done:
+            self._audit.run(
+                "registrar_sesion" if done else "quitar_sesion",
+                str(task_id),
+                lambda: write_session(self._vault, day, task_id, done=done),
+            )
+        return located
+
     def complete(self, task_id: TaskId) -> LocatedTask:
         located = self._current(task_id)
         if located.task.checkbox is Checkbox.DONE:
             return located
         today = self._coach.today()
+        if located.task.frequency is not None:
+            return self._session(located, task_id, today, done=True)
         return self._audit.run(
             "completar_tarea",
             str(task_id),
@@ -48,6 +67,8 @@ class TaskCompletion:
     def reopen(self, task_id: TaskId) -> LocatedTask:
         located = self._current(task_id)
         if located.task.checkbox is Checkbox.PENDING:
+            if located.task.frequency is not None:
+                return self._session(located, task_id, self._coach.today(), done=False)
             return located
         return self._audit.run(
             "reabrir_tarea",

@@ -13,6 +13,9 @@ from pathlib import Path
 import pytest
 
 from lifeos.cli.main import main
+from lifeos.cli.output import _change
+from lifeos.domain.closing import AnswerKind, TaskChange
+from lifeos.domain.ids import TaskId
 from tests.daily_builders import TASKS
 from tests.fakes import FakeClock
 from tests.planning_builders import LIMA, MON, NOW, TUE, at
@@ -269,3 +272,10 @@ def test_uso_does_not_need_a_vault(cli: DailyCli) -> None:
 
 def test_uso_invalid_month_is_a_usage_error(cli: DailyCli) -> None:
     assert cli.run("uso", "--mes", "2026-13")[0] == 2
+
+
+def test_closing_preview_says_an_activity_records_a_session() -> None:
+    change = TaskChange(
+        TaskId("t-aaaaaa"), "Inglés", AnswerKind.PARCIAL, None, None, None, None, activity=True
+    )
+    assert _change(change).endswith("Inglés → sesión registrada")

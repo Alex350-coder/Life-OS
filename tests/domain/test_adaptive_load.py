@@ -55,3 +55,15 @@ def test_reduced_load_explains_itself() -> None:
 
 def test_never_below_one_hour() -> None:
     assert advise(90, [DayScore(0, 2)] * 3).focus_max == 60
+
+
+def test_tasks_done_with_the_box_count_as_done() -> None:
+    note = (
+        "## Cierre\n"
+        "- 22:00 — no realizada: t-aaaaaa (propuesta de reubicación al Jefe)\n"
+        "- 22:00 — ya hecha: t-bbbbbb (casilla)\n"
+        "- 22:00 — ya hecha: t-cccccc (casilla)\n"
+        "- 22:00 — ya hecha: t-dddddd (casilla)\n"
+        "- 22:00 — sin respuesta: t-eeeeee (sin cambios)\n"
+    )
+    assert closing_score(note) == DayScore(3.0, 4)

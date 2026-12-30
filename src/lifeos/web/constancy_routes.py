@@ -56,7 +56,8 @@ def completar(request: Request, task_id: TaskIdText) -> JSONResponse:
     web = _web(request)
     with web.writing():
         located = _completion(web).complete(TaskId(task_id))
-    return ok(serialize.task(located))
+    done = frozenset({TaskId(task_id)}) if located.task.frequency else frozenset[TaskId]()
+    return ok(serialize.task(located, done))
 
 
 @router.post("/tareas/{task_id}/reabrir")

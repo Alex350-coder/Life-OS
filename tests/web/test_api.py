@@ -60,6 +60,8 @@ def test_tasks_come_from_the_vault(web: Web, csrf: str) -> None:
         "due": "2026-11-04",
         "scheduled": None,
         "completed": None,
+        "frequency": None,
+        "done_today": False,
         "path": "01-Universidad/redes.md",
         "archived": False,
     }

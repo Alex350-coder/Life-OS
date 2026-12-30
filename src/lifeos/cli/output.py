@@ -31,6 +31,8 @@ def tasks(located: Iterable[LocatedTask]) -> list[str]:
         task = item.task
         due = f" · vence {task.due}" if task.due else ""
         effort = task.effort.render() if task.effort else "?"
+        if task.frequency is not None:
+            effort += f", {task.frequency.render()} por semana"
         lines.append(
             f"{task.id or '(sin id)'} · {task.status} · {task.area or '?'} · {effort}{due}"
             f" · {task.title} ({item.path})"
@@ -142,6 +144,8 @@ def checkin(result: CheckInOutcome) -> list[str]:
 
 
 def _change(change: TaskChange) -> str:
+    if change.activity and change.kind is not AnswerKind.NO:
+        return f"  {change.task_id} · {change.title} → sesión registrada"
     if change.kind is AnswerKind.HECHA:
         return f"  {change.task_id} · {change.title} → completada"
     if change.kind is AnswerKind.NO:

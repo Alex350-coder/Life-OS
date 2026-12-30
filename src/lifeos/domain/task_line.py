@@ -14,7 +14,16 @@ from typing import Final, TypedDict
 
 from lifeos.domain.errors import ValidationError
 from lifeos.domain.ids import TaskId
-from lifeos.domain.task import Area, Checkbox, Effort, ExplicitState, Priority, Progress, Task
+from lifeos.domain.task import (
+    Area,
+    Checkbox,
+    Effort,
+    ExplicitState,
+    Frequency,
+    Priority,
+    Progress,
+    Task,
+)
 
 # Se definen por código para que el formateador no los convierta en caracteres invisibles.
 DUE = chr(0x1F4C5)  # fecha límite
@@ -39,7 +48,18 @@ _DATE_FIELDS: Final[Mapping[str, str]] = MappingProxyType(
 _BOOLEANS: Final[Mapping[str, bool]] = MappingProxyType({"true": True, "false": False})
 _DIVISIBLE: Final[Mapping[str, bool]] = MappingProxyType({"sí": True, "si": True, "no": False})
 KNOWN_KEYS: Final = frozenset(
-    {"id", "area", "esfuerzo", "avance", "prioridad", "estado", "inferido", "depende", "divisible"}
+    {
+        "id",
+        "area",
+        "esfuerzo",
+        "avance",
+        "prioridad",
+        "estado",
+        "inferido",
+        "depende",
+        "divisible",
+        "frecuencia",
+    }
 )
 
 
@@ -57,6 +77,7 @@ class _TaskFields(TypedDict, total=False):
     inferred: bool
     depends_on: tuple[TaskId, ...]
     divisible: bool
+    frequency: Frequency
 
 
 @dataclass(frozen=True, slots=True)
@@ -168,6 +189,8 @@ def _apply(fields: _TaskFields, key: str, value: str) -> None:
             fields["depends_on"] = _parse_dependencies(value)
         case "divisible":
             fields["divisible"] = _parse_divisible(value)
+        case "frecuencia":
+            fields["frequency"] = Frequency.parse(value)
         case _ if key == DUE:
             fields["due"] = _parse_date(_DATE_FIELDS[DUE], value)
         case _ if key == SCHEDULED:

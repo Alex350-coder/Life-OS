@@ -18,6 +18,7 @@ from lifeos.application.usage_report import UsageRow, UsageSummary
 from lifeos.domain.adjustments import Adjustment, adjustment_entry
 from lifeos.domain.closing import TaskChange
 from lifeos.domain.coach import block_span
+from lifeos.domain.ids import TaskId
 from lifeos.domain.load import DayLoad
 from lifeos.domain.plan import Block, BlockKind, PlanProposal
 from lifeos.domain.text import printable
@@ -61,7 +62,8 @@ def adjustment(item: Adjustment) -> Json:
     }
 
 
-def task(item: LocatedTask) -> Json:
+def task(item: LocatedTask, done_today: frozenset[TaskId] = frozenset()) -> Json:
+    """`done_today`: actividades con sesión registrada hoy (ADR-0027)."""
     data = item.task
     return {
         "id": _opt(data.id),
@@ -74,6 +76,8 @@ def task(item: LocatedTask) -> Json:
         "due": data.due.isoformat() if data.due else None,
         "scheduled": data.scheduled.isoformat() if data.scheduled else None,
         "completed": data.completed.isoformat() if data.completed else None,
+        "frequency": data.frequency.render() if data.frequency else None,
+        "done_today": data.id in done_today,
         "path": _text(item.path),
         "archived": item.archived,
     }
@@ -83,8 +87,8 @@ def capture(path: object) -> Json:
     return {"path": _text(path)}
 
 
-def tasks(items: Iterable[LocatedTask]) -> list[Json]:
-    return [task(item) for item in items]
+def tasks(items: Iterable[LocatedTask], done_today: frozenset[TaskId] = frozenset()) -> list[Json]:
+    return [task(item, done_today) for item in items]
 
 
 def briefing(day: Briefing) -> Json:
@@ -203,6 +207,7 @@ def _change(change: TaskChange) -> Json:
         "progress_after": render(change.progress_after),
         "remaining_before": render(change.remaining_before),
         "remaining_after": render(change.remaining_after),
+        "activity": change.activity,
     }
 
 
