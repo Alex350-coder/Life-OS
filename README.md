@@ -2,6 +2,8 @@
 
 Sistema personal de planificación que funciona en local sobre una bóveda de notas en Markdown: un Jefe propone la semana, un Coach acompaña el día y unos especialistas proponen tareas. Nada se aplica sin la aprobación del propietario.
 
+![El edificio de Life OS de día: una sala por agente, el panel lateral con el estado de cada uno y la actividad reciente](docs/capturas/edificio.png)
+
 > **Proyecto personal.** Life OS es un proyecto personal, hecho para uso propio y para aprender. No es un producto ni un servicio.
 >
 > **Interfaz basada en [Habblaud](https://github.com/marmottajr/habblaud).** El mundo en pixel art, la simulación y los paneles son de Habblaud, de Márcio Junior, con licencia MIT. Life OS los adapta a su propio funcionamiento. Los personajes y los lugares son arte propio de Life OS. Ver [Créditos](#créditos).
@@ -21,6 +23,50 @@ V2: la interfaz web es el edificio de Habblaud adaptado a LifeOS (ADR-0022, ADR-
 - **Actividad e historial:** lo último que pasó, con un botón «Limpiar» que vacía el panel sin borrar la auditoría.
 - **Telegram, rituales programados, respaldo cifrado e indicadores**, desde la CLI y el servicio local.
 
+## En funcionamiento
+Capturas de la aplicación real con una bóveda de ejemplo: **todas las tareas, fechas y gráficos son inventados**.
+
+### El edificio
+Cada agente es un robot con su propia sala; el amarillo eres tú. Se mueven, trabajan y te avisan cuando necesitan que revises algo.
+
+![Los robots de Carrera, Hobbies y Proyectos caminan por el pasillo mientras el propietario y el Coach trabajan en sus salas](docs/capturas/robots.gif)
+
+De noche se encienden las luces, según la hora local:
+
+![El mismo edificio de noche, con las lámparas y las farolas encendidas](docs/capturas/noche.png)
+
+### Planificar la semana
+El Jefe propone un plan y tú lo apruebas. Después ves la carga de cada día frente a tu límite.
+
+| Propuesta del Jefe | Carga de la semana aprobada |
+|:---:|:---:|
+| <img src="docs/capturas/semana-propuesta.png" width="400" alt="Oficina del Jefe con la semana 2026-W45 propuesta y sus primeros bloques"> | <img src="docs/capturas/semana.png" width="400" alt="Carga por día de la semana aprobada, con barras frente al límite de horas"> |
+
+### El día a día
+Las casillas de Hoy completan tareas al instante. Tareas reúne la captura rápida y los próximos vencimientos.
+
+| Hoy, con el Coach | Tareas |
+|:---:|:---:|
+| <img src="docs/capturas/hoy.png" width="400" alt="Oficina del Coach con las tareas de hoy, dos de ellas marcadas como hechas"> | <img src="docs/capturas/tareas.png" width="400" alt="Ventana de tareas con la captura rápida y los próximos vencimientos"> |
+
+### Calendario y constancia
+
+| Calendario del mes | Constancia |
+|:---:|:---:|
+| <img src="docs/capturas/calendario.png" width="400" alt="Calendario de noviembre de 2026 con bloques del plan y vencimientos"> | <img src="docs/capturas/constancia.png" width="400" alt="Gráficos tipo GitHub de tareas completadas y de días de gimnasio"> |
+
+### Especialistas e indicadores
+Los especialistas solo proponen: nada cambia hasta que pulsas «Aceptar».
+
+| Especialistas | Propuestas |
+|:---:|:---:|
+| <img src="docs/capturas/agentes.png" width="400" alt="Ficha del especialista Universidad, activo, con su última ejecución"> | <img src="docs/capturas/propuestas.png" width="400" alt="Propuesta de subir la prioridad de una tarea, con los botones Aceptar y Rechazar"> |
+
+| Indicadores |
+|:---:|
+| <img src="docs/capturas/indicadores.png" width="400" alt="Resumen de indicadores: racha de cierres, entregas, adherencia y uso"> |
+
+## Sobre este repositorio
 Repositorio de código de Life OS. La documentación de planificación (plan, reglas, ADR, specs, fases) vive en la carpeta padre `../` y no se copia aquí (ADR-0005).
 
 ## Requisitos
@@ -322,6 +368,7 @@ Envía un texto fijo sin datos personales y deja un registro en `logs/usage-AAAA
   - `web/src/api/`: cliente y tipos de la API local.
 - `src/lifeos/bootstrap.py`: raíz de composición; único módulo que conecta adaptadores con casos de uso.
 - `scripts/`: utilidades manuales (verificación real del proveedor) y el servidor de pruebas E2E.
+- `docs/capturas/`: imágenes de este README, hechas con datos inventados.
 - `tests/`: pruebas unitarias, de integración y de seguridad (marcadores `unit`, `integration`, `security`); `tests/web/` prueba la API real con `TestClient`.
 
 ## Créditos
